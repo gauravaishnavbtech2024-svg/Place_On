@@ -143,3 +143,23 @@ export interface PreRegisteredStudent {
   coordinator: string | null;
   created_at: string;
 }
+
+export type StudentPlacementStatus =
+  | "Selected"
+  | "Shortlisted"
+  | "Offer Accepted";
+
+export interface StudentPlacement {
+  id: string;
+  student_email: string;
+  student_name: string;
+  company_id: string | null;
+  company_name: string;
+  package_ctc: string;
+  ctc_lpa: number | null;
+  admin_email: string;
+  status: StudentPlacementStatus;
+  remarks: string;
+  created_at: string;
+  updated_at: string;
+}

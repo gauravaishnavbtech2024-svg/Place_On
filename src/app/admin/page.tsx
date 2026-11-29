@@ -9,6 +9,8 @@ import type {
   CompanyResponse,
   PlacementDrive,
   PlacementSelection,
+  PreRegisteredStudent,
+  StudentPlacement,
   StudentProfile,
   WeeklyTarget,
 } from "@/lib/types";
@@ -35,6 +37,8 @@ export default async function AdminPage() {
     { data: placementDrives, error: drivesErr },
     { data: placementSelections, error: selErr },
     { data: weeklyTargets, error: targetsErr },
+    { data: preRegisteredStudents },
+    { data: studentPlacements },
   ] = await Promise.all([
     client
       .from("companies")
@@ -58,6 +62,11 @@ export default async function AdminPage() {
       .from("weekly_targets")
       .select("*")
       .order("created_at", { ascending: false }),
+    client.from("pre_registered_students").select("*"),
+    client
+      .from("student_placements")
+      .select("*")
+      .order("created_at", { ascending: false }),
   ]);
 
   const migrationRequired = Boolean(drivesErr || selErr || targetsErr);
@@ -72,6 +81,8 @@ export default async function AdminPage() {
       initialDrives={(placementDrives as PlacementDrive[]) ?? []}
       initialSelections={(placementSelections as PlacementSelection[]) ?? []}
       initialTargets={(weeklyTargets as WeeklyTarget[]) ?? []}
+      initialPreRegistered={(preRegisteredStudents as PreRegisteredStudent[]) ?? []}
+      initialPlacements={(studentPlacements as StudentPlacement[]) ?? []}
       migrationRequired={migrationRequired}
     />
   );

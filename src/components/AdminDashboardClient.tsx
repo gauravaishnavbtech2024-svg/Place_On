@@ -23,6 +23,7 @@ import { AppHeader } from "./AppHeader";
 import { AdminPipelineManager } from "./AdminPipelineManager";
 import { SignOutButton } from "./SignOutButton";
 import { CompanySortSelect } from "./CompanySortSelect";
+import { UnifiedStudentDirectory } from "./UnifiedStudentDirectory";
 import { sortCompanies, type CompanySortOption } from "@/lib/companySort";
 import { parseCompanyRoles } from "@/lib/companyValidation";
 import { COURSES } from "@/lib/constants";
@@ -34,6 +35,8 @@ import type {
   CompanyResponse,
   PlacementDrive,
   PlacementSelection,
+  PreRegisteredStudent,
+  StudentPlacement,
   StudentProfile,
   WeeklyTarget,
 } from "@/lib/types";
@@ -47,6 +50,8 @@ interface AdminDashboardClientProps {
   initialDrives?: PlacementDrive[];
   initialSelections?: PlacementSelection[];
   initialTargets?: WeeklyTarget[];
+  initialPreRegistered?: PreRegisteredStudent[];
+  initialPlacements?: StudentPlacement[];
   migrationRequired?: boolean;
 }
 
@@ -59,6 +64,8 @@ export function AdminDashboardClient({
   initialDrives = [],
   initialSelections = [],
   initialTargets = [],
+  initialPreRegistered = [],
+  initialPlacements = [],
   migrationRequired = false,
 }: AdminDashboardClientProps) {
   const [companies, setCompanies] = useState<Company[]>(initialCompanies);
@@ -70,6 +77,8 @@ export function AdminDashboardClient({
   const [selections, setSelections] =
     useState<PlacementSelection[]>(initialSelections);
   const [targets, setTargets] = useState<WeeklyTarget[]>(initialTargets);
+  const [placements, setPlacements] =
+    useState<StudentPlacement[]>(initialPlacements);
 
   const [activeTab, setActiveTab] = useState<
     "companies" | "students" | "pipeline"
@@ -848,6 +857,22 @@ export function AdminDashboardClient({
 
         {/* TAB 2: ALL REGISTERED STUDENTS */}
         {activeTab === "students" && (
+          <div className="space-y-6">
+            <UnifiedStudentDirectory
+              students={students}
+              preRegisteredStudents={initialPreRegistered}
+              companies={companies}
+              responses={responses}
+              placements={placements}
+              adminProfiles={adminProfiles}
+              canEditSelections={true}
+              onPlacementsChange={setPlacements}
+            />
+          </div>
+        )}
+
+        {/* Legacy modal anchor preserved below */}
+        {false && (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>

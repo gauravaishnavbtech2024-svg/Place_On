@@ -23,6 +23,7 @@ import { AppHeader } from "./AppHeader";
 import { CompanySortSelect } from "./CompanySortSelect";
 import { LeadershipPipelineTabs } from "./LeadershipPipelineTabs";
 import { SignOutButton } from "./SignOutButton";
+import { UnifiedStudentDirectory } from "./UnifiedStudentDirectory";
 import { sortCompanies, type CompanySortOption } from "@/lib/companySort";
 import { parseCompanyRoles } from "@/lib/companyValidation";
 import { COURSES } from "@/lib/constants";
@@ -37,6 +38,8 @@ import type {
   CompanyResponse,
   PlacementDrive,
   PlacementSelection,
+  PreRegisteredStudent,
+  StudentPlacement,
   StudentProfile,
   WeeklyTarget,
 } from "@/lib/types";
@@ -50,6 +53,8 @@ interface LeadershipDashboardClientProps {
   initialDrives?: PlacementDrive[];
   initialSelections?: PlacementSelection[];
   initialTargets?: WeeklyTarget[];
+  initialPreRegistered?: PreRegisteredStudent[];
+  initialPlacements?: StudentPlacement[];
   migrationRequired?: boolean;
 }
 
@@ -64,6 +69,8 @@ export function LeadershipDashboardClient({
   initialDrives = [],
   initialSelections = [],
   initialTargets = [],
+  initialPreRegistered = [],
+  initialPlacements = [],
   migrationRequired = false,
 }: LeadershipDashboardClientProps) {
   const [adminProfiles, setAdminProfiles] =
@@ -860,6 +867,18 @@ export function LeadershipDashboardClient({
 
         {/* TAB 2: STUDENT INTEREST TRACKER */}
         {activeTab === "students" && (
+          <UnifiedStudentDirectory
+            students={initialStudents}
+            preRegisteredStudents={initialPreRegistered}
+            companies={initialCompanies}
+            responses={initialResponses}
+            placements={initialPlacements}
+            adminProfiles={adminProfiles}
+            canEditSelections={false}
+          />
+        )}
+
+        {false && (
           <div className="rounded-2xl border border-slate-200 bg-[#fdfeff] p-6 shadow-sm space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
