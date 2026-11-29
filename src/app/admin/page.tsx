@@ -3,7 +3,15 @@ import { AdminDashboardClient } from "@/components/AdminDashboardClient";
 import { isAdminEmail, normalizeEmail } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import type { Company, CompanyResponse, StudentProfile } from "@/lib/types";
+import type {
+  AdminProfile,
+  Company,
+  CompanyResponse,
+  PlacementDrive,
+  PlacementSelection,
+  StudentProfile,
+  WeeklyTarget,
+} from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -19,18 +27,40 @@ export default async function AdminPage() {
 
   const client = createAdminClient() ?? supabase;
 
-  const [{ data: companies }, { data: students }, { data: responses }] =
-    await Promise.all([
-      client
-        .from("companies")
-        .select("*")
-        .order("created_at", { ascending: false }),
-      client
-        .from("students")
-        .select("*")
-        .order("updated_at", { ascending: false }),
-      client.from("company_responses").select("*"),
-    ]);
+  const [
+    { data: companies },
+    { data: students },
+    { data: responses },
+    { data: adminProfiles },
+    { data: placementDrives, error: drivesErr },
+    { data: placementSelections, error: selErr },
+    { data: weeklyTargets, error: targetsErr },
+  ] = await Promise.all([
+    client
+      .from("companies")
+      .select("*")
+      .order("created_at", { ascending: false }),
+    client
+      .from("students")
+      .select("*")
+      .order("updated_at", { ascending: false }),
+    client.from("company_responses").select("*"),
+    client.from("admin_profiles").select("*"),
+    client
+      .from("placement_drives")
+      .select("*")
+      .order("drive_date", { ascending: false }),
+    client
+      .from("placement_selections")
+      .select("*")
+      .order("created_at", { ascending: false }),
+    client
+      .from("weekly_targets")
+      .select("*")
+      .order("created_at", { ascending: false }),
+  ]);
+
+  const migrationRequired = Boolean(drivesErr || selErr || targetsErr);
 
   return (
     <AdminDashboardClient
@@ -38,6 +68,11 @@ export default async function AdminPage() {
       initialCompanies={(companies as Company[]) ?? []}
       initialStudents={(students as StudentProfile[]) ?? []}
       initialResponses={(responses as CompanyResponse[]) ?? []}
+      initialAdminProfiles={(adminProfiles as AdminProfile[]) ?? []}
+      initialDrives={(placementDrives as PlacementDrive[]) ?? []}
+      initialSelections={(placementSelections as PlacementSelection[]) ?? []}
+      initialTargets={(weeklyTargets as WeeklyTarget[]) ?? []}
+      migrationRequired={migrationRequired}
     />
   );
 }

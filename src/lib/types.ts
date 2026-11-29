@@ -60,3 +60,66 @@ export interface AdminWhitelistEntry {
   created_at: string;
   source?: "env" | "database" | "both";
 }
+
+export interface AdminProfile {
+  email: string;
+  display_name: string;
+  updated_at: string;
+}
+
+export type DriveCategory = "Technical" | "Non-tech" | "Both";
+
+export interface PlacementDrive {
+  id: string;
+  company_id: string | null;
+  admin_email: string;
+  team_member_name: string;
+  company_generated: string;
+  category: DriveCategory;
+  job_title: string;
+  eligibility: string;
+  company_package: string;
+  drive_date: string | null;
+  remarks: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PlacementSelection {
+  id: string;
+  drive_id: string | null;
+  admin_email: string;
+  team_member_name: string;
+  company_name: string;
+  drive_date: string | null;
+  total_selections: number;
+  tech_core_selections: number;
+  bca_selections: number;
+  mca_selections: number;
+  btech_selections: number;
+  bsc_h_selections: number;
+  bsc_fs_selections: number;
+  diploma_me_ehv_selections: number;
+  remarks: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type WeeklyTargetStatus =
+  | "Pending"
+  | "In Progress"
+  | "Achieved"
+  | "Missed";
+
+export interface WeeklyTarget {
+  id: string;
+  admin_email: string;
+  team_member_name: string;
+  week_label: string;
+  target_description: string;
+  target_count: number | null;
+  achieved_count: number;
+  status: WeeklyTargetStatus;
+  created_at: string;
+  updated_at: string;
+}

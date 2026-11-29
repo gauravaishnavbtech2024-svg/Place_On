@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { AppHeader } from "./AppHeader";
+import { AdminPipelineManager } from "./AdminPipelineManager";
 import { SignOutButton } from "./SignOutButton";
 import { CompanySortSelect } from "./CompanySortSelect";
 import { sortCompanies, type CompanySortOption } from "@/lib/companySort";
@@ -27,13 +28,26 @@ import { parseCompanyRoles } from "@/lib/companyValidation";
 import { COURSES } from "@/lib/constants";
 import { formatSemesterScores } from "@/lib/eligibility";
 import { downloadInterestedStudentsPdf } from "@/lib/pdf";
-import type { Company, CompanyResponse, StudentProfile } from "@/lib/types";
+import type {
+  AdminProfile,
+  Company,
+  CompanyResponse,
+  PlacementDrive,
+  PlacementSelection,
+  StudentProfile,
+  WeeklyTarget,
+} from "@/lib/types";
 
 interface AdminDashboardClientProps {
   adminEmail: string;
   initialCompanies: Company[];
   initialStudents: StudentProfile[];
   initialResponses: CompanyResponse[];
+  initialAdminProfiles?: AdminProfile[];
+  initialDrives?: PlacementDrive[];
+  initialSelections?: PlacementSelection[];
+  initialTargets?: WeeklyTarget[];
+  migrationRequired?: boolean;
 }
 
 export function AdminDashboardClient({
@@ -41,14 +55,25 @@ export function AdminDashboardClient({
   initialCompanies,
   initialStudents,
   initialResponses,
+  initialAdminProfiles = [],
+  initialDrives = [],
+  initialSelections = [],
+  initialTargets = [],
+  migrationRequired = false,
 }: AdminDashboardClientProps) {
   const [companies, setCompanies] = useState<Company[]>(initialCompanies);
   const [students] = useState<StudentProfile[]>(initialStudents);
   const [responses] = useState<CompanyResponse[]>(initialResponses);
+  const [adminProfiles, setAdminProfiles] =
+    useState<AdminProfile[]>(initialAdminProfiles);
+  const [drives, setDrives] = useState<PlacementDrive[]>(initialDrives);
+  const [selections, setSelections] =
+    useState<PlacementSelection[]>(initialSelections);
+  const [targets, setTargets] = useState<WeeklyTarget[]>(initialTargets);
 
-  const [activeTab, setActiveTab] = useState<"companies" | "students">(
-    "companies"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "companies" | "students" | "pipeline"
+  >("companies");
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(
     initialCompanies[0]?.id ?? null
   );
@@ -472,7 +497,36 @@ export function AdminDashboardClient({
             <Users className="h-4 w-4" />
             All Registered Students ({students.length})
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("pipeline")}
+            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
+              activeTab === "pipeline"
+                ? "border-[#2f228c] text-[#2f228c]"
+                : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <FileDown className="h-4 w-4" />
+            Pipeline, Selections &amp; Targets ({drives.length})
+          </button>
         </div>
+
+        {activeTab === "pipeline" && (
+          <AdminPipelineManager
+            adminEmail={adminEmail}
+            companies={companies}
+            adminProfiles={adminProfiles}
+            drives={drives}
+            selections={selections}
+            targets={targets}
+            migrationRequired={migrationRequired}
+            onAdminProfilesChange={setAdminProfiles}
+            onDrivesChange={setDrives}
+            onSelectionsChange={setSelections}
+            onTargetsChange={setTargets}
+          />
+        )}
 
         {/* TAB 1: COMPANIES & INTERESTED STUDENTS */}
         {activeTab === "companies" && (

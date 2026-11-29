@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowUpDown,
+  Award,
+  Briefcase,
   Building2,
   CalendarClock,
   CheckCircle2,
@@ -13,11 +15,13 @@ import {
   Mail,
   MapPin,
   Search,
+  Target,
   UserCheck,
   Users,
 } from "lucide-react";
 import { AppHeader } from "./AppHeader";
 import { CompanySortSelect } from "./CompanySortSelect";
+import { LeadershipPipelineTabs } from "./LeadershipPipelineTabs";
 import { SignOutButton } from "./SignOutButton";
 import { sortCompanies, type CompanySortOption } from "@/lib/companySort";
 import { parseCompanyRoles } from "@/lib/companyValidation";
@@ -27,13 +31,26 @@ import {
   formatSemesterScores,
 } from "@/lib/eligibility";
 import { downloadInterestedStudentsPdf } from "@/lib/pdf";
-import type { Company, CompanyResponse, StudentProfile } from "@/lib/types";
+import type {
+  AdminProfile,
+  Company,
+  CompanyResponse,
+  PlacementDrive,
+  PlacementSelection,
+  StudentProfile,
+  WeeklyTarget,
+} from "@/lib/types";
 
 interface LeadershipDashboardClientProps {
   viewerEmail: string;
   initialCompanies: Company[];
   initialStudents: StudentProfile[];
   initialResponses: CompanyResponse[];
+  initialAdminProfiles?: AdminProfile[];
+  initialDrives?: PlacementDrive[];
+  initialSelections?: PlacementSelection[];
+  initialTargets?: WeeklyTarget[];
+  migrationRequired?: boolean;
 }
 
 type StudentSortOption = "interest_desc" | "interest_asc" | "name_asc";
@@ -43,10 +60,17 @@ export function LeadershipDashboardClient({
   initialCompanies,
   initialStudents,
   initialResponses,
+  initialAdminProfiles = [],
+  initialDrives = [],
+  initialSelections = [],
+  initialTargets = [],
+  migrationRequired = false,
 }: LeadershipDashboardClientProps) {
-  const [activeTab, setActiveTab] = useState<"companies" | "students">(
-    "companies"
-  );
+  const [adminProfiles, setAdminProfiles] =
+    useState<AdminProfile[]>(initialAdminProfiles);
+  const [activeTab, setActiveTab] = useState<
+    "companies" | "students" | "pipeline" | "placements" | "targets"
+  >("companies");
 
   // Tab 1: Companies & Admin Filter State
   const [adminFilter, setAdminFilter] = useState<string>("ALL");
@@ -384,7 +408,61 @@ export function LeadershipDashboardClient({
             <UserCheck className="h-4 w-4" />
             Student Interest Tracker ({initialStudents.length})
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("pipeline")}
+            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
+              activeTab === "pipeline"
+                ? "border-[#2f228c] text-[#2f228c]"
+                : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <Briefcase className="h-4 w-4" />
+            Pipeline Drives ({initialDrives.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("placements")}
+            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
+              activeTab === "placements"
+                ? "border-[#2f228c] text-[#2f228c]"
+                : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <Award className="h-4 w-4" />
+            No. of Placements ({initialSelections.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("targets")}
+            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer ${
+              activeTab === "targets"
+                ? "border-[#2f228c] text-[#2f228c]"
+                : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <Target className="h-4 w-4" />
+            Weekly Targets ({initialTargets.length})
+          </button>
         </div>
+
+        {(activeTab === "pipeline" ||
+          activeTab === "placements" ||
+          activeTab === "targets") && (
+          <LeadershipPipelineTabs
+            tab={activeTab}
+            adminEmails={adminSummaries.map((a) => a.email)}
+            adminProfiles={adminProfiles}
+            drives={initialDrives}
+            selections={initialSelections}
+            targets={initialTargets}
+            migrationRequired={migrationRequired}
+            onAdminProfilesChange={setAdminProfiles}
+          />
+        )}
 
         {/* TAB 1: COMPANIES BY ADMIN */}
         {activeTab === "companies" && (
