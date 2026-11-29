@@ -1,17 +1,12 @@
 import Link from "next/link";
 import {
   ArrowRight,
-  Building2,
-  CheckCircle2,
-  FileSpreadsheet,
   GraduationCap,
   Landmark,
-  Mail,
   ShieldCheck,
 } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { SignOutButton } from "@/components/SignOutButton";
-import { ALLOWED_STUDENT_DOMAIN } from "@/lib/constants";
 import {
   isAdminEmail,
   isAllowedStudentEmail,
@@ -81,21 +76,13 @@ export default async function HomePage() {
               )}
               <SignOutButton />
             </div>
-          ) : (
-            <span className="rounded-full border border-[#2f228c]/20 bg-[#2f228c]/[0.06] px-3 py-1 text-xs font-semibold text-[#2f228c]">
-              @{ALLOWED_STUDENT_DOMAIN} Portal
-            </span>
-          )
+          ) : null
         }
       />
 
       {/* Main Content */}
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-12 sm:px-6">
         <div className="mx-auto max-w-2xl text-center mb-12">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#d7201c]/25 bg-[#fdfeff] px-3.5 py-1.5 text-xs font-semibold text-[#2f228c] shadow-sm">
-            <Building2 className="h-3.5 w-3.5 text-[#d7201c]" />
-            IcfaiTech (IU Jaipur) Campus Placement Monitor
-          </div>
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#18162b]">
             Select your role to enter{" "}
             <span className="text-[#2f228c]">
@@ -117,35 +104,13 @@ export default async function HomePage() {
             className="group relative flex flex-col justify-between rounded-2xl border border-slate-200 bg-[#fdfeff] p-8 shadow-lg shadow-[#2f228c]/[0.06] transition-all hover:-translate-y-1 hover:border-[#2f228c]/50 hover:shadow-xl hover:shadow-[#2f228c]/15"
           >
             <div>
-              <div className="mb-5 flex items-center justify-between">
+              <div className="mb-5 flex items-center">
                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#2f228c]/[0.08] text-[#2f228c] border border-[#2f228c]/15 transition-colors group-hover:bg-[#2f228c] group-hover:text-[#fdfeff]">
                   <GraduationCap className="h-7 w-7" />
                 </div>
-                <span className="rounded-full bg-[#2f228c]/[0.08] px-3 py-1 text-xs font-semibold text-[#2f228c]">
-                  @{ALLOWED_STUDENT_DOMAIN}
-                </span>
               </div>
 
               <h2 className="text-2xl font-bold text-[#18162b]">Student</h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                Sign in with your university Google account to build your
-                academic profile, upload your CV, and apply for placement drives.
-              </p>
-
-              <ul className="mt-6 space-y-2.5 text-sm text-slate-600">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-[#2f228c] shrink-0" />
-                  <span>Submit 10th, 12th &amp; past semester scores</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-[#2f228c] shrink-0" />
-                  <span>Upload &amp; update your PDF Resume / CV</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-[#2f228c] shrink-0" />
-                  <span>Mark Interested / Not Interested on drives</span>
-                </li>
-              </ul>
             </div>
 
             <div className="mt-8 flex items-center justify-between rounded-xl bg-[#2f228c]/[0.06] px-4 py-3 text-sm font-semibold text-[#2f228c] transition-colors group-hover:bg-[#2f228c] group-hover:text-[#fdfeff]">
@@ -160,35 +125,13 @@ export default async function HomePage() {
             className="group relative flex flex-col justify-between rounded-2xl border border-slate-200 bg-[#fdfeff] p-8 shadow-lg shadow-[#d7201c]/[0.05] transition-all hover:-translate-y-1 hover:border-[#d7201c]/50 hover:shadow-xl hover:shadow-[#d7201c]/15"
           >
             <div>
-              <div className="mb-5 flex items-center justify-between">
+              <div className="mb-5 flex items-center">
                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#d7201c]/[0.08] text-[#d7201c] border border-[#d7201c]/15 transition-colors group-hover:bg-[#d7201c] group-hover:text-[#fdfeff]">
                   <ShieldCheck className="h-7 w-7" />
                 </div>
-                <span className="rounded-full bg-[#d7201c]/[0.08] px-3 py-1 text-xs font-semibold text-[#d7201c]">
-                  Authorized Only
-                </span>
               </div>
 
               <h2 className="text-2xl font-bold text-[#18162b]">Admin</h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                Placement coordinator portal with whitelisted Google sign-in to
-                publish companies, notify students, and export shortlists.
-              </p>
-
-              <ul className="mt-6 space-y-2.5 text-sm text-slate-600">
-                <li className="flex items-center gap-2">
-                  <Mail className="h-4 w-4 text-[#d7201c] shrink-0" />
-                  <span>Auto-email all students when posting drives</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <FileSpreadsheet className="h-4 w-4 text-[#d7201c] shrink-0" />
-                  <span>Download Interested Students list as PDF</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-[#d7201c] shrink-0" />
-                  <span>Browse all student profiles &amp; download CVs</span>
-                </li>
-              </ul>
             </div>
 
             <div className="mt-8 flex items-center justify-between rounded-xl bg-[#d7201c]/[0.07] px-4 py-3 text-sm font-semibold text-[#d7201c] transition-colors group-hover:bg-[#d7201c] group-hover:text-[#fdfeff]">
@@ -203,37 +146,15 @@ export default async function HomePage() {
             className="group relative flex flex-col justify-between rounded-2xl border border-slate-200 bg-[#fdfeff] p-8 shadow-lg shadow-[#2f228c]/[0.06] transition-all hover:-translate-y-1 hover:border-[#2f228c]/50 hover:shadow-xl hover:shadow-[#2f228c]/15 md:col-span-2 lg:col-span-1"
           >
             <div>
-              <div className="mb-5 flex items-center justify-between">
+              <div className="mb-5 flex items-center">
                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#2f228c]/[0.08] text-[#2f228c] border border-[#2f228c]/15 transition-colors group-hover:bg-[#2f228c] group-hover:text-[#fdfeff]">
                   <Landmark className="h-7 w-7" />
                 </div>
-                <span className="rounded-full bg-[#2f228c]/[0.08] px-3 py-1 text-xs font-semibold text-[#2f228c]">
-                  Executive
-                </span>
               </div>
 
               <h2 className="text-2xl font-bold text-[#18162b]">
                 Dean / Director / HoD
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                Leadership oversight view to monitor coordinator drive postings,
-                student participation counts, and exportable PDF shortlists.
-              </p>
-
-              <ul className="mt-6 space-y-2.5 text-sm text-slate-600">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-[#2f228c] shrink-0" />
-                  <span>Filter companies by posting Admin</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-[#2f228c] shrink-0" />
-                  <span>Track how many drives each student applied to</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-[#2f228c] shrink-0" />
-                  <span>Sort by posted date &amp; deadline, export PDFs</span>
-                </li>
-              </ul>
             </div>
 
             <div className="mt-8 flex items-center justify-between rounded-xl bg-[#2f228c]/[0.06] px-4 py-3 text-sm font-semibold text-[#2f228c] transition-colors group-hover:bg-[#2f228c] group-hover:text-[#fdfeff]">
