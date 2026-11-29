@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { IcfaiTechLogo, PlaceOnTitle } from "./PlaceOnLogo";
+import { ThemeToggle } from "./ThemeToggle";
 
 interface AppHeaderProps {
   href?: string;
@@ -39,6 +40,7 @@ export function AppHeader({
 
         <div className="justify-self-end flex items-center gap-2 sm:gap-3">
           {rightContent}
+          <ThemeToggle />
         </div>
       </div>
     </header>
