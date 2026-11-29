@@ -1,8 +1,14 @@
 import { redirect } from "next/navigation";
 import { StudentDashboardClient } from "@/components/StudentDashboardClient";
 import { isAllowedStudentEmail, normalizeEmail } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import type { Company, CompanyResponse, StudentProfile } from "@/lib/types";
+import type {
+  Company,
+  CompanyResponse,
+  PreRegisteredStudent,
+  StudentProfile,
+} from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -17,17 +23,26 @@ export default async function StudentPage() {
   }
 
   const email = normalizeEmail(user.email);
+  const adminClient = createAdminClient() ?? supabase;
 
-  let { data: student } = await supabase
-    .from("students")
-    .select("*")
-    .eq("id", user.id)
-    .maybeSingle();
+  const [{ data: preRegisteredRow }, { data: existingStudent }] =
+    await Promise.all([
+      adminClient
+        .from("pre_registered_students")
+        .select("*")
+        .eq("email", email)
+        .maybeSingle(),
+      supabase.from("students").select("*").eq("id", user.id).maybeSingle(),
+    ]);
+
+  const preRegistered = (preRegisteredRow as PreRegisteredStudent | null) ?? null;
+  let student = existingStudent;
 
   if (!student) {
     const fullName =
-      (user.user_metadata?.full_name as string | undefined) ??
-      (user.user_metadata?.name as string | undefined) ??
+      preRegistered?.full_name ||
+      (user.user_metadata?.full_name as string | undefined) ||
+      (user.user_metadata?.name as string | undefined) ||
       "";
     const { data: created } = await supabase
       .from("students")
@@ -36,12 +51,38 @@ export default async function StudentPage() {
           id: user.id,
           email,
           full_name: fullName,
+          ...(preRegistered
+            ? {
+                course: preRegistered.course,
+                branch: preRegistered.branch,
+                current_year: preRegistered.current_year,
+                current_semester: preRegistered.current_semester,
+              }
+            : {}),
         },
         { onConflict: "id" }
       )
       .select("*")
       .single();
     student = created;
+  } else if (
+    preRegistered &&
+    !student.profile_completed &&
+    (!student.branch || !student.full_name)
+  ) {
+    const { data: synced } = await supabase
+      .from("students")
+      .update({
+        full_name: student.full_name || preRegistered.full_name,
+        course: preRegistered.course,
+        branch: student.branch || preRegistered.branch,
+        current_year: preRegistered.current_year,
+        current_semester: preRegistered.current_semester,
+      })
+      .eq("id", user.id)
+      .select("*")
+      .single();
+    if (synced) student = synced;
   }
 
   const [{ data: companies }, { data: responses }] = await Promise.all([
@@ -80,6 +121,7 @@ export default async function StudentPage() {
       initialStudent={fallbackStudent}
       companies={(companies as Company[]) ?? []}
       initialResponses={(responses as CompanyResponse[]) ?? []}
+      preRegistered={preRegistered}
     />
   );
 }

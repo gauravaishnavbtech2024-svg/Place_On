@@ -123,3 +123,23 @@ export interface WeeklyTarget {
   created_at: string;
   updated_at: string;
 }
+
+export interface PreRegisteredStudent {
+  email: string;
+  sl_no: number | null;
+  full_name: string;
+  gender: string | null;
+  program: string;
+  course: string;
+  branch: string;
+  current_year: number;
+  current_semester: number;
+  batch: string | null;
+  enrolment_no: string | null;
+  contact_personal: string | null;
+  contact_parent: string | null;
+  personal_email: string | null;
+  dob: string | null;
+  coordinator: string | null;
+  created_at: string;
+}

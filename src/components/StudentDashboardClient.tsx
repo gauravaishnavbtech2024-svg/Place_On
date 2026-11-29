@@ -33,6 +33,7 @@ import {
 import type {
   Company,
   CompanyResponse,
+  PreRegisteredStudent,
   ResponseStatus,
   ScoreType,
   SemesterScore,
@@ -43,12 +44,14 @@ interface StudentDashboardClientProps {
   initialStudent: StudentProfile;
   companies: Company[];
   initialResponses: CompanyResponse[];
+  preRegistered?: PreRegisteredStudent | null;
 }
 
 export function StudentDashboardClient({
   initialStudent,
   companies,
   initialResponses,
+  preRegistered = null,
 }: StudentDashboardClientProps) {
   const [student, setStudent] = useState<StudentProfile>(initialStudent);
   const [responses, setResponses] =
@@ -58,14 +61,20 @@ export function StudentDashboardClient({
   );
 
   // Profile form state
-  const [fullName, setFullName] = useState(initialStudent.full_name || "");
-  const [course, setCourse] = useState(initialStudent.course || "B.Tech");
-  const [branch, setBranch] = useState(initialStudent.branch || "");
+  const [fullName, setFullName] = useState(
+    initialStudent.full_name || preRegistered?.full_name || ""
+  );
+  const [course, setCourse] = useState(
+    initialStudent.course || preRegistered?.course || "B.Tech"
+  );
+  const [branch, setBranch] = useState(
+    initialStudent.branch || preRegistered?.branch || ""
+  );
   const [currentYear, setCurrentYear] = useState(
-    initialStudent.current_year || 1
+    initialStudent.current_year || preRegistered?.current_year || 1
   );
   const [currentSemester, setCurrentSemester] = useState(
-    initialStudent.current_semester || 1
+    initialStudent.current_semester || preRegistered?.current_semester || 1
   );
   const [scoreType, setScoreType] = useState<ScoreType>(
     initialStudent.score_type || "CGPA"
@@ -665,8 +674,62 @@ export function StudentDashboardClient({
               </div>
             )}
 
+            {preRegistered && (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5 shadow-sm">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700">
+                      <UserCheck className="h-4 w-4" />
+                      Final Year Record Matched &amp; Auto-Filled
+                    </p>
+                    <h2 className="mt-1 text-base font-bold text-slate-900">
+                      {preRegistered.full_name} ({preRegistered.program})
+                    </h2>
+                    <p className="mt-0.5 text-xs text-slate-600">
+                      {student.resume_path
+                        ? "Your university details and CV are on file. You can update academic scores below anytime."
+                        : "Your details were auto-filled from the Registered Student List. Please upload your CV / Resume (PDF) below to complete registration."}
+                    </p>
+                  </div>
+                  {preRegistered.batch && (
+                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+                      Batch {preRegistered.batch}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-3 grid gap-2 border-t border-emerald-200/70 pt-3 text-xs text-slate-700 sm:grid-cols-2 lg:grid-cols-3">
+                  <div>
+                    <span className="font-semibold text-slate-500">Enrolment No.: </span>
+                    {preRegistered.enrolment_no || "—"}
+                  </div>
+                  <div>
+                    <span className="font-semibold text-slate-500">College Mail: </span>
+                    {preRegistered.email}
+                  </div>
+                  <div>
+                    <span className="font-semibold text-slate-500">Personal Mail: </span>
+                    {preRegistered.personal_email || "—"}
+                  </div>
+                  <div>
+                    <span className="font-semibold text-slate-500">Contact: </span>
+                    {preRegistered.contact_personal || "—"}
+                  </div>
+                  <div>
+                    <span className="font-semibold text-slate-500">Coordinator: </span>
+                    {preRegistered.coordinator || "—"}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* CV Upload Card */}
-            <div className="rounded-2xl border border-slate-200 bg-[#fdfeff] p-6 shadow-sm">
+            <div
+              className={`rounded-2xl border p-6 shadow-sm ${
+                preRegistered && !student.resume_path
+                  ? "border-blue-400 bg-blue-50/40 ring-2 ring-blue-100"
+                  : "border-slate-200 bg-[#fdfeff]"
+              }`}
+            >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="flex items-center gap-2 text-base font-bold text-[#18162b]">
