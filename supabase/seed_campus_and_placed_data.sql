@@ -71,3 +71,100 @@ insert into public.placement_selections (
 ('abhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'AptClouds', '2026-10-17', 1, 1, 0, 0, 0, 0, 0, 0, ''),
 ('abhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Momentum India', '2026-10-16', 2, 2, 1, 0, 1, 0, 0, 0, ''),
 ('abhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Zscaler (cloud-native cybersecurity company)', '2026-10-28', 1, 1, 1, 0, 0, 0, 0, 0, '');
+
+-- 4. Companies visible on Student / Admin / Leadership portals (Closed for completed drives, Open + Drive Date TBD for upcoming)
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select '75WAY Technologies Pvt. Ltd.', 'Software Development Engineer', '5.4 LPA', 'On-site / Campus', 'Category: Technical | Eligibility: B.Tech/MCA | Status / Remarks: No Selections', '2026-11-16T12:00:00+05:30'::timestamptz, ARRAY['B.Tech', 'MCA']::text[], 'amitsingh@iujaipur.edu.in', '2026-11-16T12:00:00+05:30'::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('75WAY Technologies Pvt. Ltd.'));
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select 'AIHIFusion Technologies', 'Associate Software Engineer', '5.0 LPA', 'On-site / Campus', 'Category: Technical | Eligibility: B.Tech/MCA | Status / Remarks: No Selections', '2026-11-12T12:00:00+05:30'::timestamptz, ARRAY['B.Tech', 'MCA']::text[], 'amitsingh@iujaipur.edu.in', '2026-11-12T12:00:00+05:30'::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('AIHIFusion Technologies'));
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select 'Ensylon India Pvt. Ltd.', 'Java Developer / .NET Developer / AI Developer', '8-12 LPA', 'On-site / Campus', 'Category: Technical | Eligibility: B.Tech/MCA/BCA | Status / Remarks: Currently drive is on hold.', '2026-11-13T12:00:00+05:30'::timestamptz, ARRAY['B.Tech', 'MCA', 'BCA']::text[], 'amitsingh@iujaipur.edu.in', '2026-11-13T12:00:00+05:30'::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('Ensylon India Pvt. Ltd.'));
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select 'Brudite Private Limited', 'Associate Software Engineer', '4-5 LPA', 'On-site / Campus', 'Category: Technical | Eligibility: B.Tech/MCA/BCA', '2026-10-09T12:00:00+05:30'::timestamptz, ARRAY['B.Tech', 'MCA', 'BCA']::text[], 'bgopinath@iujaipur.edu.in', '2026-10-09T12:00:00+05:30'::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('Brudite Private Limited'));
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select 'Webspiders Interweb Pvt. Ltd.', 'Cloud Engineer', '3-4.5 LPA', 'On-site / Campus', 'Category: Technical | Eligibility: B.Tech/MCA/BCA', '2026-09-21T12:00:00+05:30'::timestamptz, ARRAY['B.Tech', 'MCA', 'BCA']::text[], 'bgopinath@iujaipur.edu.in', '2026-09-21T12:00:00+05:30'::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('Webspiders Interweb Pvt. Ltd.'));
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select 'Valuekare Group', 'Data Analyst', '4.2 LPA', 'On-site / Campus', 'Category: Technical | Eligibility: B.Tech/MCA/BCA', '2026-09-28T12:00:00+05:30'::timestamptz, ARRAY['B.Tech', 'MCA', 'BCA']::text[], 'bgopinath@iujaipur.edu.in', '2026-09-28T12:00:00+05:30'::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('Valuekare Group'));
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select 'Fixl Solutions Pvt. Ltd.', 'Graphic Designer/AI Video Editor', '3-5 LPA', 'On-site / Campus', 'Category: Technical | Eligibility: BCA/MCA', '2026-11-04T12:00:00+05:30'::timestamptz, ARRAY['MCA', 'BCA']::text[], 'bgopinath@iujaipur.edu.in', '2026-11-04T12:00:00+05:30'::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('Fixl Solutions Pvt. Ltd.'));
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select 'Arinsta Edu Pvt. Ltd.', 'Technical Support (Developer)', '2.50-3 LPA', 'On-site / Campus', 'Category: Technical | Eligibility: BCA/MCA', '2026-11-24T12:00:00+05:30'::timestamptz, ARRAY['MCA', 'BCA']::text[], 'bgopinath@iujaipur.edu.in', '2026-11-24T12:00:00+05:30'::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('Arinsta Edu Pvt. Ltd.'));
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select 'Fexle Pvt. Ltd.', 'Salesforce Developer', '3.5 LPA', 'On-site / Campus', '[DRIVE_DATE_TBD] | Category: Technical | Eligibility: B.Tech/MCA/BCA | Drive Date: To Be Decided | Remarks: Currently drive is on hold', '2026-12-31T23:59:59+05:30'::timestamptz, ARRAY['B.Tech', 'MCA', 'BCA']::text[], 'bgopinath@iujaipur.edu.in', now()::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('Fexle Pvt. Ltd.'));
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select 'Real Time Data Service', 'Full Stack Develper/Cloud Sales', '6.0 LPA', 'On-site / Campus', '[DRIVE_DATE_TBD] | Category: Technical | Eligibility: B.Tech | Drive Date: To Be Decided | Remarks: Drive Schedule Awaited', '2026-12-31T23:59:59+05:30'::timestamptz, ARRAY['B.Tech']::text[], 'bgopinath@iujaipur.edu.in', now()::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('Real Time Data Service'));
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select 'KVON Tech', 'MERN Stack Developer/AI/ML Engineer/Graphic Designer/Digital Marketing Executive/UI/UX Designer', 'Upto  4.5 LPA', 'On-site / Campus', 'Category: Technical | Eligibility: B.Tech/MCA/BCA', '2026-11-03T12:00:00+05:30'::timestamptz, ARRAY['B.Tech', 'MCA', 'BCA']::text[], 'sbhatia@iujaipur.edu.in', '2026-11-03T12:00:00+05:30'::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('KVON Tech'));
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select 'AptClouds', 'Trainee Software Engineer', '5.5 - 6 LPA', 'On-site / Campus', 'Category: Technical | Eligibility: B.Tech & MCA', '2026-10-17T12:00:00+05:30'::timestamptz, ARRAY['B.Tech', 'MCA']::text[], 'abhatnagar@iujaipur.edu.in', '2026-10-17T12:00:00+05:30'::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('AptClouds'));
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select 'Momentum India', 'Full Stack Developer & DevOps', '5.5 LPA', 'On-site / Campus', 'Category: Technical | Eligibility: B.Tech / BCA & MCA', '2026-10-16T12:00:00+05:30'::timestamptz, ARRAY['B.Tech', 'MCA', 'BCA']::text[], 'abhatnagar@iujaipur.edu.in', '2026-10-16T12:00:00+05:30'::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('Momentum India'));
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select 'Cloud Certitude Pvt Ltd. (Ajmer & Noida)', 'Salesforce Trainee – Fresher', '4.0 LPA', 'On-site / Campus', 'Category: Technical | Eligibility: B.Tech & MCA', '2026-10-17T12:00:00+05:30'::timestamptz, ARRAY['B.Tech', 'MCA']::text[], 'abhatnagar@iujaipur.edu.in', '2026-10-17T12:00:00+05:30'::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('Cloud Certitude Pvt Ltd. (Ajmer & Noida)'));
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select 'Adviya Technology - Udaipur', 'Associate Software Associate', '4.8 LPA', 'On-site / Campus', 'Category: Technical | Eligibility: B.Tech / BCA & MCA | Status / Remarks: Drive in Progress', '2026-10-24T12:00:00+05:30'::timestamptz, ARRAY['B.Tech', 'MCA', 'BCA']::text[], 'abhatnagar@iujaipur.edu.in', '2026-10-24T12:00:00+05:30'::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('Adviya Technology - Udaipur'));
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select 'Softshala Technologies (Jaipur) - Salesforce', 'Salesforce Trainee', '4.0 LPA', 'On-site / Campus', 'Category: Technical | Eligibility: B.Tech & MCA', '2026-10-22T12:00:00+05:30'::timestamptz, ARRAY['B.Tech', 'MCA']::text[], 'abhatnagar@iujaipur.edu.in', '2026-10-22T12:00:00+05:30'::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('Softshala Technologies (Jaipur) - Salesforce'));
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select 'Atomberg Technologies', 'AI Quality Engineer', '8.0 LPA', 'On-site / Campus', '[DRIVE_DATE_TBD] | Category: Technical | Eligibility: B.Tech | Drive Date: To Be Decided | Remarks: Low Registrations', '2026-12-31T23:59:59+05:30'::timestamptz, ARRAY['B.Tech']::text[], 'abhatnagar@iujaipur.edu.in', now()::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('Atomberg Technologies'));
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select 'Pinnacle Group Inc. India', 'Linux/Windows System Administrator', '3.0 LPA', 'On-site / Campus', '[DRIVE_DATE_TBD] | Category: Technical | Eligibility: BCA & MCA | Drive Date: To Be Decided | Remarks: Pending', '2026-12-31T23:59:59+05:30'::timestamptz, ARRAY['MCA', 'BCA']::text[], 'abhatnagar@iujaipur.edu.in', now()::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('Pinnacle Group Inc. India'));
+insert into public.companies (
+  name, role, package_ctc, location, description, deadline, allowed_courses, created_by, created_at
+)
+select 'Zscaler (cloud-native cybersecurity company)', 'VAPT Intern (Vulnerability Assessment & Penetration Testing)', '3.0 LPA', 'On-site / Campus', 'Category: Technical | Eligibility: BCA (Cyber Security)', '2026-10-28T12:00:00+05:30'::timestamptz, ARRAY['BCA']::text[], 'abhatnagar@iujaipur.edu.in', '2026-10-28T12:00:00+05:30'::timestamptz
+where not exists (select 1 from public.companies where lower(name) = lower('Zscaler (cloud-native cybersecurity company)'));

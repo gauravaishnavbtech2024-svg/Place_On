@@ -636,7 +636,11 @@ export function AdminDashboardClient({
                         </div>
                         <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
                           <span>Posted {formatDateOnly(company.created_at)}</span>
-                          <span>Due {formatDateOnly(company.deadline)}</span>
+                          <span>
+                            {company.description.includes("[DRIVE_DATE_TBD]")
+                              ? "Drive Date: TBD"
+                              : `Due ${formatDateOnly(company.deadline)}`}
+                          </span>
                         </div>
                       </button>
                     );
@@ -674,7 +678,9 @@ export function AdminDashboardClient({
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <CalendarClock className="h-3.5 w-3.5 text-slate-400" />
-                          Deadline: {formatDateTime(selectedCompany.deadline)}
+                          {selectedCompany.description.includes("[DRIVE_DATE_TBD]")
+                            ? "Drive Date: To Be Decided"
+                            : `Deadline: ${formatDateTime(selectedCompany.deadline)}`}
                         </span>
                         <span className="text-slate-500">
                           Posted: {formatDateTime(selectedCompany.created_at)}

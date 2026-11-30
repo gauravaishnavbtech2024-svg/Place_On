@@ -580,7 +580,9 @@ export function StudentDashboardClient({
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <CalendarClock className="h-3.5 w-3.5 text-slate-400" />
-                            Deadline: {formatDateTime(company.deadline)}
+                            {company.description.includes("[DRIVE_DATE_TBD]")
+                              ? "Drive Date: To Be Decided"
+                              : `Deadline: ${formatDateTime(company.deadline)}`}
                           </span>
                           <span className="text-slate-500">
                             Posted: {formatDateOnly(company.created_at)}
@@ -588,7 +590,7 @@ export function StudentDashboardClient({
                         </div>
 
                         <p className="mt-3 text-sm leading-relaxed text-slate-600 whitespace-pre-line">
-                          {company.description}
+                          {company.description.replace("[DRIVE_DATE_TBD] | ", "").replace("[DRIVE_DATE_TBD]", "")}
                         </p>
 
                         {/* Eligibility Criteria Pills */}
