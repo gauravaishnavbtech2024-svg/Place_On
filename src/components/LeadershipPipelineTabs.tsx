@@ -1049,15 +1049,7 @@ export function LeadershipPipelineTabs({
                     <th className="px-3 py-3 text-right">Records</th>
                   )}
                   <th className="px-3 py-3 text-right">Selections</th>
-                  <th className="px-3 py-3 text-right">
-                    Selections in Tech/Core Domain
-                  </th>
-                  <th className="px-3 py-3 text-right">BCA</th>
-                  <th className="px-3 py-3 text-right">MCA</th>
-                  <th className="px-3 py-3 text-right">BTECH</th>
-                  <th className="px-3 py-3 text-right">B.Sc.(H)</th>
-                  <th className="px-3 py-3 text-right">B.Sc.(FS)</th>
-                  <th className="px-3 py-3 text-right">Diploma (ME&amp;EHV)</th>
+                  <th className="px-3 py-3">Course</th>
                   {sViewMode === "detailed" && (
                     <th className="px-3 py-3">Remarks</th>
                   )}
@@ -1068,78 +1060,112 @@ export function LeadershipPipelineTabs({
                   filteredSelections.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={13}
+                        colSpan={7}
                         className="px-4 py-10 text-center text-sm text-slate-500"
                       >
                         No placement selection rows match your filters.
                       </td>
                     </tr>
                   ) : (
-                    filteredSelections.map((r, idx) => (
-                      <tr key={r.id} className="hover:bg-slate-50/80">
-                        <td className="px-3 py-2.5 text-slate-500">{idx + 1}</td>
-                        <td className="px-3 py-2.5 font-medium text-slate-900">
-                          {resolveMemberLabel(r.admin_email, r.team_member_name)}
-                        </td>
-                        <td className="px-3 py-2.5 text-slate-700">
-                          {r.company_name || "—"}
-                        </td>
-                        <td className="px-3 py-2.5 text-slate-600">
-                          {r.drive_date || "—"}
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-bold text-slate-900">
-                          {r.total_selections}
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-semibold text-blue-700">
-                          {r.tech_core_selections}
-                        </td>
-                        <td className="px-3 py-2.5 text-right">{r.bca_selections}</td>
-                        <td className="px-3 py-2.5 text-right">{r.mca_selections}</td>
-                        <td className="px-3 py-2.5 text-right">{r.btech_selections}</td>
-                        <td className="px-3 py-2.5 text-right">{r.bsc_h_selections}</td>
-                        <td className="px-3 py-2.5 text-right">{r.bsc_fs_selections}</td>
-                        <td className="px-3 py-2.5 text-right">
-                          {r.diploma_me_ehv_selections}
-                        </td>
-                        <td className="px-3 py-2.5 text-slate-600">
-                          {r.remarks || "—"}
-                        </td>
-                      </tr>
-                    ))
+                    filteredSelections.map((r, idx) => {
+                      const courseBadges = [
+                        { label: "Tech/Core", val: r.tech_core_selections },
+                        { label: "BCA", val: r.bca_selections },
+                        { label: "MCA", val: r.mca_selections },
+                        { label: "BTECH", val: r.btech_selections },
+                        { label: "B.Sc.(H)", val: r.bsc_h_selections },
+                        { label: "B.Sc.(FS)", val: r.bsc_fs_selections },
+                        { label: "Diploma (ME&EHV)", val: r.diploma_me_ehv_selections },
+                      ].filter((b) => b.val > 0);
+                      return (
+                        <tr key={r.id} className="hover:bg-slate-50/80">
+                          <td className="px-3 py-2.5 text-slate-500">{idx + 1}</td>
+                          <td className="px-3 py-2.5 font-medium text-slate-900">
+                            {resolveMemberLabel(r.admin_email, r.team_member_name)}
+                          </td>
+                          <td className="px-3 py-2.5 text-slate-700">
+                            {r.company_name || "—"}
+                          </td>
+                          <td className="px-3 py-2.5 text-slate-600">
+                            {r.drive_date || "—"}
+                          </td>
+                          <td className="px-3 py-2.5 text-right font-bold text-slate-900">
+                            {r.total_selections}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            {courseBadges.length === 0 ? (
+                              <span className="text-slate-400">—</span>
+                            ) : (
+                              <div className="flex flex-wrap gap-1">
+                                {courseBadges.map((b) => (
+                                  <span
+                                    key={b.label}
+                                    className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                                  >
+                                    {b.label}: {b.val}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-3 py-2.5 text-slate-600">
+                            {r.remarks || "—"}
+                          </td>
+                        </tr>
+                      );
+                    })
                   )
                 ) : adminRollupRows.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={11}
+                      colSpan={5}
                       className="px-4 py-10 text-center text-sm text-slate-500"
                     >
                       No admin selection rollups match your filters.
                     </td>
                   </tr>
                 ) : (
-                  adminRollupRows.map((row, idx) => (
-                    <tr key={row.name} className="hover:bg-slate-50/80">
-                      <td className="px-3 py-2.5 text-slate-500">{idx + 1}</td>
-                      <td className="px-3 py-2.5 font-semibold text-slate-900">
-                        {row.name}
-                      </td>
-                      <td className="px-3 py-2.5 text-right text-slate-600">
-                        {row.entries}
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-bold text-slate-900">
-                        {row.total}
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-semibold text-blue-700">
-                        {row.tech}
-                      </td>
-                      <td className="px-3 py-2.5 text-right">{row.bca}</td>
-                      <td className="px-3 py-2.5 text-right">{row.mca}</td>
-                      <td className="px-3 py-2.5 text-right">{row.btech}</td>
-                      <td className="px-3 py-2.5 text-right">{row.bscH}</td>
-                      <td className="px-3 py-2.5 text-right">{row.bscFs}</td>
-                      <td className="px-3 py-2.5 text-right">{row.dip}</td>
-                    </tr>
-                  ))
+                  adminRollupRows.map((row, idx) => {
+                    const courseBadges = [
+                      { label: "Tech/Core", val: row.tech },
+                      { label: "BCA", val: row.bca },
+                      { label: "MCA", val: row.mca },
+                      { label: "BTECH", val: row.btech },
+                      { label: "B.Sc.(H)", val: row.bscH },
+                      { label: "B.Sc.(FS)", val: row.bscFs },
+                      { label: "Diploma (ME&EHV)", val: row.dip },
+                    ].filter((b) => b.val > 0);
+                    return (
+                      <tr key={row.name} className="hover:bg-slate-50/80">
+                        <td className="px-3 py-2.5 text-slate-500">{idx + 1}</td>
+                        <td className="px-3 py-2.5 font-semibold text-slate-900">
+                          {row.name}
+                        </td>
+                        <td className="px-3 py-2.5 text-right text-slate-600">
+                          {row.entries}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-bold text-slate-900">
+                          {row.total}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          {courseBadges.length === 0 ? (
+                            <span className="text-slate-400">—</span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1">
+                              {courseBadges.map((b) => (
+                                <span
+                                  key={b.label}
+                                  className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                                >
+                                  {b.label}: {b.val}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
               {filteredSelections.length > 0 && (
@@ -1154,26 +1180,27 @@ export function LeadershipPipelineTabs({
                     <td className="px-3 py-2.5 text-right">
                       {selectionGrandTotal.total}
                     </td>
-                    <td className="px-3 py-2.5 text-right">
-                      {selectionGrandTotal.tech}
-                    </td>
-                    <td className="px-3 py-2.5 text-right">
-                      {selectionGrandTotal.bca}
-                    </td>
-                    <td className="px-3 py-2.5 text-right">
-                      {selectionGrandTotal.mca}
-                    </td>
-                    <td className="px-3 py-2.5 text-right">
-                      {selectionGrandTotal.btech}
-                    </td>
-                    <td className="px-3 py-2.5 text-right">
-                      {selectionGrandTotal.bscH}
-                    </td>
-                    <td className="px-3 py-2.5 text-right">
-                      {selectionGrandTotal.bscFs}
-                    </td>
-                    <td className="px-3 py-2.5 text-right">
-                      {selectionGrandTotal.dip}
+                    <td className="px-3 py-2.5">
+                      <div className="flex flex-wrap gap-1">
+                        {[
+                          { label: "Tech/Core", val: selectionGrandTotal.tech },
+                          { label: "BCA", val: selectionGrandTotal.bca },
+                          { label: "MCA", val: selectionGrandTotal.mca },
+                          { label: "BTECH", val: selectionGrandTotal.btech },
+                          { label: "B.Sc.(H)", val: selectionGrandTotal.bscH },
+                          { label: "B.Sc.(FS)", val: selectionGrandTotal.bscFs },
+                          { label: "Diploma (ME&EHV)", val: selectionGrandTotal.dip },
+                        ]
+                          .filter((b) => b.val > 0)
+                          .map((b) => (
+                            <span
+                              key={b.label}
+                              className="inline-block rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-800"
+                            >
+                              {b.label}: {b.val}
+                            </span>
+                          ))}
+                      </div>
                     </td>
                     {sViewMode === "detailed" && <td />}
                   </tr>

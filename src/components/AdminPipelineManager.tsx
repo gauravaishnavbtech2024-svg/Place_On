@@ -1003,13 +1003,7 @@ export function AdminPipelineManager({
                   <th className="px-3 py-3">Company</th>
                   <th className="px-3 py-3">Date</th>
                   <th className="px-3 py-3 text-right">Selections</th>
-                  <th className="px-3 py-3 text-right">Tech/Core</th>
-                  <th className="px-3 py-3 text-right">BCA</th>
-                  <th className="px-3 py-3 text-right">MCA</th>
-                  <th className="px-3 py-3 text-right">BTECH</th>
-                  <th className="px-3 py-3 text-right">B.Sc.(H)</th>
-                  <th className="px-3 py-3 text-right">B.Sc.(FS)</th>
-                  <th className="px-3 py-3 text-right">Diploma (ME&amp;EHV)</th>
+                  <th className="px-3 py-3">Course</th>
                   <th className="px-3 py-3 text-right">Actions</th>
                 </tr>
               </thead>
@@ -1017,59 +1011,75 @@ export function AdminPipelineManager({
                 {selections.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={13}
+                      colSpan={7}
                       className="px-4 py-8 text-center text-sm text-slate-500"
                     >
                       No selection records yet.
                     </td>
                   </tr>
                 ) : (
-                  selections.map((s, idx) => (
-                    <tr key={s.id} className="hover:bg-slate-50/80">
-                      <td className="px-3 py-2.5 text-slate-500">{idx + 1}</td>
-                      <td className="px-3 py-2.5 font-medium text-slate-900">
-                        {s.team_member_name}
-                      </td>
-                      <td className="px-3 py-2.5 text-slate-700">
-                        {s.company_name || "—"}
-                      </td>
-                      <td className="px-3 py-2.5 text-slate-600">
-                        {s.drive_date || "—"}
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-bold text-slate-900">
-                        {s.total_selections}
-                      </td>
-                      <td className="px-3 py-2.5 text-right text-slate-700">
-                        {s.tech_core_selections}
-                      </td>
-                      <td className="px-3 py-2.5 text-right">{s.bca_selections}</td>
-                      <td className="px-3 py-2.5 text-right">{s.mca_selections}</td>
-                      <td className="px-3 py-2.5 text-right">{s.btech_selections}</td>
-                      <td className="px-3 py-2.5 text-right">{s.bsc_h_selections}</td>
-                      <td className="px-3 py-2.5 text-right">{s.bsc_fs_selections}</td>
-                      <td className="px-3 py-2.5 text-right">
-                        {s.diploma_me_ehv_selections}
-                      </td>
-                      <td className="px-3 py-2.5 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => startEditSelection(s)}
-                            className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-blue-600"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteSelection(s.id)}
-                            className="rounded p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                  selections.map((s, idx) => {
+                    const courseBadges = [
+                      { label: "Tech/Core", val: s.tech_core_selections },
+                      { label: "BCA", val: s.bca_selections },
+                      { label: "MCA", val: s.mca_selections },
+                      { label: "BTECH", val: s.btech_selections },
+                      { label: "B.Sc.(H)", val: s.bsc_h_selections },
+                      { label: "B.Sc.(FS)", val: s.bsc_fs_selections },
+                      { label: "Diploma (ME&EHV)", val: s.diploma_me_ehv_selections },
+                    ].filter((b) => b.val > 0);
+                    return (
+                      <tr key={s.id} className="hover:bg-slate-50/80">
+                        <td className="px-3 py-2.5 text-slate-500">{idx + 1}</td>
+                        <td className="px-3 py-2.5 font-medium text-slate-900">
+                          {s.team_member_name}
+                        </td>
+                        <td className="px-3 py-2.5 text-slate-700">
+                          {s.company_name || "—"}
+                        </td>
+                        <td className="px-3 py-2.5 text-slate-600">
+                          {s.drive_date || "—"}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-bold text-slate-900">
+                          {s.total_selections}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          {courseBadges.length === 0 ? (
+                            <span className="text-slate-400">—</span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1">
+                              {courseBadges.map((b) => (
+                                <span
+                                  key={b.label}
+                                  className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                                >
+                                  {b.label}: {b.val}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => startEditSelection(s)}
+                              className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-blue-600"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteSelection(s.id)}
+                              className="rounded p-1 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
               {selections.length > 0 && (
@@ -1079,13 +1089,28 @@ export function AdminPipelineManager({
                       Grand Total
                     </td>
                     <td className="px-3 py-2.5 text-right">{grandTotals.total}</td>
-                    <td className="px-3 py-2.5 text-right">{grandTotals.tech}</td>
-                    <td className="px-3 py-2.5 text-right">{grandTotals.bca}</td>
-                    <td className="px-3 py-2.5 text-right">{grandTotals.mca}</td>
-                    <td className="px-3 py-2.5 text-right">{grandTotals.btech}</td>
-                    <td className="px-3 py-2.5 text-right">{grandTotals.bscH}</td>
-                    <td className="px-3 py-2.5 text-right">{grandTotals.bscFs}</td>
-                    <td className="px-3 py-2.5 text-right">{grandTotals.dip}</td>
+                    <td className="px-3 py-2.5">
+                      <div className="flex flex-wrap gap-1">
+                        {[
+                          { label: "Tech/Core", val: grandTotals.tech },
+                          { label: "BCA", val: grandTotals.bca },
+                          { label: "MCA", val: grandTotals.mca },
+                          { label: "BTECH", val: grandTotals.btech },
+                          { label: "B.Sc.(H)", val: grandTotals.bscH },
+                          { label: "B.Sc.(FS)", val: grandTotals.bscFs },
+                          { label: "Diploma (ME&EHV)", val: grandTotals.dip },
+                        ]
+                          .filter((b) => b.val > 0)
+                          .map((b) => (
+                            <span
+                              key={b.label}
+                              className="inline-block rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-800"
+                            >
+                              {b.label}: {b.val}
+                            </span>
+                          ))}
+                      </div>
+                    </td>
                     <td />
                   </tr>
                 </tfoot>
