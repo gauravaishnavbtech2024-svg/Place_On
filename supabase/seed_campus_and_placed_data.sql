@@ -43,31 +43,31 @@ insert into public.placement_drives (
 ('amitsingh@iujaipur.edu.in', 'Amit Singh', '75WAY Technologies Pvt. Ltd.', 'Technical', 'Software Development Engineer', 'B.Tech/MCA', '5.4 LPA', '2026-11-16', 'No Selections'),
 ('amitsingh@iujaipur.edu.in', 'Amit Singh', 'AIHIFusion Technologies', 'Technical', 'Associate Software Engineer', 'B.Tech/MCA', '5.0 LPA', '2026-12-11', 'No Selections'),
 ('amitsingh@iujaipur.edu.in', 'Amit Singh', 'Ensylon India Pvt. Ltd.', 'Technical', 'Java Developer / .NET Developer / AI Developer', 'B.Tech/MCA/BCA', '8-12 LPA', '2026-11-13', 'Currently drive is on hold.'),
-('biju.gopinath@iujaipur.edu.in', 'Biju Gopinath', 'Brudite Private Limited', 'Technical', 'Associate Software Engineer', 'B.Tech/MCA/BCA', '4-5 LPA', '2026-10-09', ''),
-('biju.gopinath@iujaipur.edu.in', 'Biju Gopinath', 'Webspiders Interweb Pvt. Ltd.', 'Technical', 'Cloud Engineer', 'B.Tech/MCA/BCA', '3-4.5 LPA', '2026-09-21', ''),
-('biju.gopinath@iujaipur.edu.in', 'Biju Gopinath', 'Valuekare Group', 'Technical', 'Data Analyst', 'B.Tech/MCA/BCA', '4.2 LPA', '2026-09-28', ''),
-('biju.gopinath@iujaipur.edu.in', 'Biju Gopinath', 'Fixl Solutions Pvt. Ltd.', 'Technical', 'Graphic Designer/AI Video Editor', 'BCA/MCA', '3-5 LPA', '2026-11-04', ''),
-('biju.gopinath@iujaipur.edu.in', 'Biju Gopinath', 'Arinsta Edu Pvt. Ltd.', 'Technical', 'Technical Support (Developer)', 'BCA/MCA', '2.50-3 LPA', '2026-11-24', ''),
-('biju.gopinath@iujaipur.edu.in', 'Biju Gopinath', 'Fexle Pvt. Ltd.', 'Technical', 'Salesforce Developer', 'B.Tech/MCA/BCA', '3.5 LPA', null, 'Currently drive is on hold'),
-('biju.gopinath@iujaipur.edu.in', 'Biju Gopinath', 'Real Time Data Service', 'Technical', 'Full Stack Develper/Cloud Sales', 'B.Tech', '6.0 LPA', null, 'Drive Schedule Awaited'),
-('shilpa.bhatia@iujaipur.edu.in', 'Shilpa Bhatia', 'KVON Tech', 'Technical', 'MERN Stack Developer/AI/ML Engineer/Graphic Designer/Digital Marketing Executive/UI/UX Designer', 'B.Tech/MCA/BCA', 'Upto  4.5 LPA', '2026-11-03', ''),
-('adarsh.bhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'AptClouds', 'Technical', 'Trainee Software Engineer', 'B.Tech & MCA', '5.5 - 6 LPA', '2026-10-17', ''),
-('adarsh.bhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Momentum India', 'Technical', 'Full Stack Developer & DevOps', 'B.Tech / BCA & MCA', '5.5 LPA', '2026-10-16', ''),
-('adarsh.bhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Cloud Certitude Pvt Ltd. (Ajmer & Noida)', 'Technical', 'Salesforce Trainee – Fresher', 'B.Tech & MCA', '4.0 LPA', '2026-10-17', ''),
-('adarsh.bhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Adviya Technology - Udaipur', 'Technical', 'Associate Software Associate', 'B.Tech / BCA & MCA', '4.8 LPA', '2026-10-24', 'Drive in Progress'),
-('adarsh.bhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Softshala Technologies (Jaipur) - Salesforce', 'Technical', 'Salesforce Trainee', 'B.Tech & MCA', '4.0 LPA', '2026-10-22', ''),
-('adarsh.bhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Atomberg Technologies', 'Technical', 'AI Quality Engineer', 'B.Tech', '8.0 LPA', null, 'Low Registrations'),
-('adarsh.bhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Pinnacle Group Inc. India', 'Technical', 'Linux/Windows System Administrator', 'BCA & MCA', '3.0 LPA', null, 'Pending'),
-('adarsh.bhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Zscaler (cloud-native cybersecurity company)', 'Technical', 'VAPT Intern (Vulnerability Assessment & Penetration Testing)', 'BCA (Cyber Security)', '3.0 LPA', '2026-10-28', '');
+('bgopinath@iujaipur.edu.in', 'Biju Gopinath', 'Brudite Private Limited', 'Technical', 'Associate Software Engineer', 'B.Tech/MCA/BCA', '4-5 LPA', '2026-10-09', ''),
+('bgopinath@iujaipur.edu.in', 'Biju Gopinath', 'Webspiders Interweb Pvt. Ltd.', 'Technical', 'Cloud Engineer', 'B.Tech/MCA/BCA', '3-4.5 LPA', '2026-09-21', ''),
+('bgopinath@iujaipur.edu.in', 'Biju Gopinath', 'Valuekare Group', 'Technical', 'Data Analyst', 'B.Tech/MCA/BCA', '4.2 LPA', '2026-09-28', ''),
+('bgopinath@iujaipur.edu.in', 'Biju Gopinath', 'Fixl Solutions Pvt. Ltd.', 'Technical', 'Graphic Designer/AI Video Editor', 'BCA/MCA', '3-5 LPA', '2026-11-04', ''),
+('bgopinath@iujaipur.edu.in', 'Biju Gopinath', 'Arinsta Edu Pvt. Ltd.', 'Technical', 'Technical Support (Developer)', 'BCA/MCA', '2.50-3 LPA', '2026-11-24', ''),
+('bgopinath@iujaipur.edu.in', 'Biju Gopinath', 'Fexle Pvt. Ltd.', 'Technical', 'Salesforce Developer', 'B.Tech/MCA/BCA', '3.5 LPA', null, 'Currently drive is on hold'),
+('bgopinath@iujaipur.edu.in', 'Biju Gopinath', 'Real Time Data Service', 'Technical', 'Full Stack Develper/Cloud Sales', 'B.Tech', '6.0 LPA', null, 'Drive Schedule Awaited'),
+('sbhatia@iujaipur.edu.in', 'Shilpa Bhatia', 'KVON Tech', 'Technical', 'MERN Stack Developer/AI/ML Engineer/Graphic Designer/Digital Marketing Executive/UI/UX Designer', 'B.Tech/MCA/BCA', 'Upto  4.5 LPA', '2026-11-03', ''),
+('abhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'AptClouds', 'Technical', 'Trainee Software Engineer', 'B.Tech & MCA', '5.5 - 6 LPA', '2026-10-17', ''),
+('abhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Momentum India', 'Technical', 'Full Stack Developer & DevOps', 'B.Tech / BCA & MCA', '5.5 LPA', '2026-10-16', ''),
+('abhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Cloud Certitude Pvt Ltd. (Ajmer & Noida)', 'Technical', 'Salesforce Trainee – Fresher', 'B.Tech & MCA', '4.0 LPA', '2026-10-17', ''),
+('abhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Adviya Technology - Udaipur', 'Technical', 'Associate Software Associate', 'B.Tech / BCA & MCA', '4.8 LPA', '2026-10-24', 'Drive in Progress'),
+('abhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Softshala Technologies (Jaipur) - Salesforce', 'Technical', 'Salesforce Trainee', 'B.Tech & MCA', '4.0 LPA', '2026-10-22', ''),
+('abhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Atomberg Technologies', 'Technical', 'AI Quality Engineer', 'B.Tech', '8.0 LPA', null, 'Low Registrations'),
+('abhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Pinnacle Group Inc. India', 'Technical', 'Linux/Windows System Administrator', 'BCA & MCA', '3.0 LPA', null, 'Pending'),
+('abhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Zscaler (cloud-native cybersecurity company)', 'Technical', 'VAPT Intern (Vulnerability Assessment & Penetration Testing)', 'BCA (Cyber Security)', '3.0 LPA', '2026-10-28', '');
 
 -- 3. No. of Placements (placement_selections)
 insert into public.placement_selections (
   admin_email, team_member_name, company_name, drive_date, total_selections, tech_core_selections,
   bca_selections, mca_selections, btech_selections, bsc_h_selections, bsc_fs_selections, diploma_me_ehv_selections, remarks
 ) values
-('biju.gopinath@iujaipur.edu.in', 'Biju Gopinath', 'Valuekare Group', '2026-09-28', 13, 13, 2, 4, 7, 0, 0, 0, ''),
-('biju.gopinath@iujaipur.edu.in', 'Biju Gopinath', 'Fixl Solutions Pvt. Ltd.', '2026-11-04', 1, 1, 0, 0, 0, 0, 0, 0, ''),
-('shilpa.bhatia@iujaipur.edu.in', 'Shilpa Bhatia', 'KVON Tech', '2026-11-03', 7, 7, 3, 2, 2, 0, 0, 0, ''),
-('adarsh.bhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'AptClouds', '2026-10-17', 1, 1, 0, 0, 0, 0, 0, 0, ''),
-('adarsh.bhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Momentum India', '2026-10-16', 2, 2, 1, 0, 1, 0, 0, 0, ''),
-('adarsh.bhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Zscaler (cloud-native cybersecurity company)', '2026-10-28', 1, 1, 1, 0, 0, 0, 0, 0, '');
+('bgopinath@iujaipur.edu.in', 'Biju Gopinath', 'Valuekare Group', '2026-09-28', 13, 13, 2, 4, 7, 0, 0, 0, ''),
+('bgopinath@iujaipur.edu.in', 'Biju Gopinath', 'Fixl Solutions Pvt. Ltd.', '2026-11-04', 1, 1, 0, 0, 0, 0, 0, 0, ''),
+('sbhatia@iujaipur.edu.in', 'Shilpa Bhatia', 'KVON Tech', '2026-11-03', 7, 7, 3, 2, 2, 0, 0, 0, ''),
+('abhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'AptClouds', '2026-10-17', 1, 1, 0, 0, 0, 0, 0, 0, ''),
+('abhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Momentum India', '2026-10-16', 2, 2, 1, 0, 1, 0, 0, 0, ''),
+('abhatnagar@iujaipur.edu.in', 'Mr. Adarsh Bhatnagar', 'Zscaler (cloud-native cybersecurity company)', '2026-10-28', 1, 1, 1, 0, 0, 0, 0, 0, '');
