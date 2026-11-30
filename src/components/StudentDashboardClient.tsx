@@ -26,6 +26,7 @@ import { CompanySortSelect } from "./CompanySortSelect";
 import { sortCompanies, type CompanySortOption } from "@/lib/companySort";
 import { parseCompanyRoles } from "@/lib/companyValidation";
 import { BRANCH_SUGGESTIONS, COURSES, getCourseConfig } from "@/lib/constants";
+import { formatDateOnly, formatDateTime } from "@/lib/dateFormat";
 import {
   calculateAverageScore,
   checkStudentEligibility,
@@ -37,6 +38,7 @@ import type {
   ResponseStatus,
   ScoreType,
   SemesterScore,
+  StudentPlacement,
   StudentProfile,
 } from "@/lib/types";
 
@@ -45,6 +47,7 @@ interface StudentDashboardClientProps {
   companies: Company[];
   initialResponses: CompanyResponse[];
   preRegistered?: PreRegisteredStudent | null;
+  placements?: StudentPlacement[];
 }
 
 export function StudentDashboardClient({
@@ -52,6 +55,7 @@ export function StudentDashboardClient({
   companies,
   initialResponses,
   preRegistered = null,
+  placements = [],
 }: StudentDashboardClientProps) {
   const [student, setStudent] = useState<StudentProfile>(initialStudent);
   const [responses, setResponses] =
@@ -446,6 +450,57 @@ export function StudentDashboardClient({
               </div>
             </div>
 
+            {placements.length > 0 && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+                <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                  <Award className="h-4 w-4 text-[#2f228c]" />
+                  Placement Result Notifications ({placements.length})
+                </h2>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {placements.map((p) => {
+                    const isNeg = p.status === "Not Selected";
+                    const isShort = p.status === "Shortlisted";
+                    return (
+                      <div
+                        key={p.id}
+                        className={`rounded-xl border p-3.5 text-xs ${
+                          isNeg
+                            ? "border-rose-200 bg-rose-50/70 text-rose-900"
+                            : isShort
+                            ? "border-amber-200 bg-amber-50/70 text-amber-900"
+                            : "border-emerald-200 bg-emerald-50/70 text-emerald-900"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-sm">{p.company_name}</span>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                              isNeg
+                                ? "bg-rose-100 text-rose-800"
+                                : isShort
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-emerald-100 text-emerald-800"
+                            }`}
+                          >
+                            {p.status}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex flex-wrap gap-3 text-[11px] opacity-85">
+                          {p.package_ctc && <span>Package: {p.package_ctc}</span>}
+                          <span>Updated: {formatDateTime(p.updated_at)}</span>
+                        </div>
+                        {p.remarks && (
+                          <p className="mt-1 text-[11px] opacity-90">
+                            Remarks: {p.remarks}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {driveError && (
               <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-700">
                 <AlertCircle className="h-4 w-4 shrink-0" />
@@ -525,18 +580,10 @@ export function StudentDashboardClient({
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <CalendarClock className="h-3.5 w-3.5 text-slate-400" />
-                            Deadline:{" "}
-                            {new Date(company.deadline).toLocaleString("en-IN", {
-                              dateStyle: "medium",
-                              timeStyle: "short",
-                            })}
+                            Deadline: {formatDateTime(company.deadline)}
                           </span>
                           <span className="text-slate-500">
-                            Posted:{" "}
-                            {new Date(company.created_at).toLocaleDateString(
-                              "en-IN",
-                              { dateStyle: "medium" }
-                            )}
+                            Posted: {formatDateOnly(company.created_at)}
                           </span>
                         </div>
 

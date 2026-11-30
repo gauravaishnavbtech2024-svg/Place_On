@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { isAdminEmail, normalizeEmail } from "@/lib/auth";
+import { formatPackageLpa } from "@/lib/companyValidation";
+import { sendStudentSelectionEmail } from "@/lib/email";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import type { StudentPlacementStatus } from "@/lib/types";
 
 function parseCtcLpa(ctc: string): number | null {
   const m = ctc.match(/(\d+(?:\.\d+)?)/);
@@ -24,12 +27,15 @@ export async function POST(request: Request) {
   const studentEmail = normalizeEmail(String(body.student_email ?? ""));
   const studentName = String(body.student_name ?? "").trim();
   const companyName = String(body.company_name ?? "").trim();
-  const packageCtc = String(body.package_ctc ?? "").trim();
-  const status = ["Selected", "Shortlisted", "Offer Accepted"].includes(
-    String(body.status ?? "")
-  )
-    ? String(body.status)
-    : "Selected";
+  const packageCtc = formatPackageLpa(String(body.package_ctc ?? ""));
+  const rawStatus = String(body.status ?? "");
+  const status: StudentPlacementStatus =
+    rawStatus === "Not Selected" ||
+    rawStatus === "Shortlisted" ||
+    rawStatus === "Offer Accepted"
+      ? rawStatus
+      : "Selected";
+  const remarks = String(body.remarks ?? "").trim();
 
   if (!studentEmail || !companyName) {
     return NextResponse.json(
@@ -51,7 +57,7 @@ export async function POST(request: Request) {
         ctc_lpa: parseCtcLpa(packageCtc),
         admin_email: normalizeEmail(user.email),
         status,
-        remarks: String(body.remarks ?? "").trim(),
+        remarks,
       },
       { onConflict: "student_email,company_name" }
     )
@@ -65,7 +71,22 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({ placement: data });
+  const { origin } = new URL(request.url);
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || origin;
+  const emailResult = await sendStudentSelectionEmail({
+    studentEmail,
+    studentName: studentName || studentEmail,
+    companyName,
+    packageCtc,
+    status,
+    remarks,
+    appUrl,
+  });
+
+  return NextResponse.json({
+    placement: data,
+    emailSent: emailResult.sent,
+  });
 }
 
 export async function DELETE(request: Request) {

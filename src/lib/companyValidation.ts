@@ -44,6 +44,18 @@ export function formatCompanyRoles(roles: string[]): string {
 }
 
 /**
+ * Ensures a company package string carries a default "LPA" suffix when not already specified.
+ */
+export function formatPackageLpa(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (/\b(lpa|month|stipend|annum|per\s*annum|pm|k)\b/i.test(trimmed)) {
+    return trimmed;
+  }
+  return `${trimmed} LPA`;
+}
+
+/**
  * Validates and normalizes request body fields for creating or updating a company drive.
  */
 export function parseCompanyPayload(
@@ -54,7 +66,7 @@ export function parseCompanyPayload(
     ? body.roles.map(String)
     : [String(body.role ?? "")];
   const role = formatCompanyRoles(rawRoles);
-  const packageCtc = String(body.package_ctc ?? "").trim();
+  const packageCtc = formatPackageLpa(String(body.package_ctc ?? ""));
   const location = String(body.location ?? "").trim() || "On-site";
   const description = String(body.description ?? "").trim();
   const deadlineRaw = String(body.deadline ?? "").trim();

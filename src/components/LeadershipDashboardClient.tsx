@@ -27,6 +27,7 @@ import { UnifiedStudentDirectory } from "./UnifiedStudentDirectory";
 import { sortCompanies, type CompanySortOption } from "@/lib/companySort";
 import { parseCompanyRoles } from "@/lib/companyValidation";
 import { COURSES } from "@/lib/constants";
+import { formatDateOnly, formatDateTime } from "@/lib/dateFormat";
 import {
   calculateAverageScore,
   formatSemesterScores,
@@ -648,20 +649,8 @@ export function LeadershipDashboardClient({
                         </div>
 
                         <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
-                          <span>
-                            Posted{" "}
-                            {new Date(company.created_at).toLocaleDateString(
-                              "en-IN",
-                              { dateStyle: "medium" }
-                            )}
-                          </span>
-                          <span>
-                            Due{" "}
-                            {new Date(company.deadline).toLocaleDateString(
-                              "en-IN",
-                              { dateStyle: "medium" }
-                            )}
-                          </span>
+                          <span>Posted {formatDateOnly(company.created_at)}</span>
+                          <span>Due {formatDateOnly(company.deadline)}</span>
                         </div>
                       </button>
                     );
@@ -701,20 +690,10 @@ export function LeadershipDashboardClient({
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <CalendarClock className="h-3.5 w-3.5 text-slate-400" />
-                            Deadline:{" "}
-                            {new Date(selectedCompany.deadline).toLocaleString(
-                              "en-IN",
-                              { dateStyle: "medium", timeStyle: "short" }
-                            )}
+                            Deadline: {formatDateTime(selectedCompany.deadline)}
                           </span>
                           <span className="text-slate-500">
-                            Posted:{" "}
-                            {new Date(
-                              selectedCompany.created_at
-                            ).toLocaleString("en-IN", {
-                              dateStyle: "medium",
-                              timeStyle: "short",
-                            })}
+                            Posted: {formatDateTime(selectedCompany.created_at)}
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <Mail className="h-3.5 w-3.5 text-slate-400" />

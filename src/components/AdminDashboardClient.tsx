@@ -27,6 +27,7 @@ import { UnifiedStudentDirectory } from "./UnifiedStudentDirectory";
 import { sortCompanies, type CompanySortOption } from "@/lib/companySort";
 import { parseCompanyRoles } from "@/lib/companyValidation";
 import { COURSES } from "@/lib/constants";
+import { formatDateOnly, formatDateTime } from "@/lib/dateFormat";
 import { formatSemesterScores } from "@/lib/eligibility";
 import { downloadInterestedStudentsPdf } from "@/lib/pdf";
 import type {
@@ -37,6 +38,7 @@ import type {
   PlacementSelection,
   PreRegisteredStudent,
   StudentPlacement,
+  StudentPlacementStatus,
   StudentProfile,
   WeeklyTarget,
 } from "@/lib/types";
@@ -633,20 +635,8 @@ export function AdminDashboardClient({
                           </span>
                         </div>
                         <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
-                          <span>
-                            Posted{" "}
-                            {new Date(company.created_at).toLocaleDateString(
-                              "en-IN",
-                              { dateStyle: "medium" }
-                            )}
-                          </span>
-                          <span>
-                            Due{" "}
-                            {new Date(company.deadline).toLocaleDateString(
-                              "en-IN",
-                              { dateStyle: "medium" }
-                            )}
-                          </span>
+                          <span>Posted {formatDateOnly(company.created_at)}</span>
+                          <span>Due {formatDateOnly(company.deadline)}</span>
                         </div>
                       </button>
                     );
@@ -684,18 +674,10 @@ export function AdminDashboardClient({
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <CalendarClock className="h-3.5 w-3.5 text-slate-400" />
-                          Deadline:{" "}
-                          {new Date(selectedCompany.deadline).toLocaleString(
-                            "en-IN",
-                            { dateStyle: "medium", timeStyle: "short" }
-                          )}
+                          Deadline: {formatDateTime(selectedCompany.deadline)}
                         </span>
                         <span className="text-slate-500">
-                          Posted:{" "}
-                          {new Date(selectedCompany.created_at).toLocaleString(
-                            "en-IN",
-                            { dateStyle: "medium", timeStyle: "short" }
-                          )}
+                          Posted: {formatDateTime(selectedCompany.created_at)}
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <Mail className="h-3.5 w-3.5 text-slate-400" />
@@ -786,59 +768,136 @@ export function AdminDashboardClient({
                                 Achievements (till 12th)
                               </th>
                               <th className="px-3 py-2.5 font-semibold">CV</th>
+                              <th className="px-3 py-2.5 font-semibold">
+                                Result (Notify Student)
+                              </th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100 bg-white">
-                            {selectedInterestedStudents.map((s, idx) => (
-                              <tr key={s.id} className="hover:bg-slate-50/70">
-                                <td className="px-3 py-3 text-slate-500">
-                                  {idx + 1}
-                                </td>
-                                <td className="px-3 py-3">
-                                  <div className="font-semibold text-slate-900">
-                                    {s.full_name}
-                                  </div>
-                                  <div className="text-slate-500">{s.email}</div>
-                                </td>
-                                <td className="px-3 py-3">
-                                  <div className="font-medium text-slate-800">
-                                    {s.course} ({s.branch})
-                                  </div>
-                                  <div className="text-slate-500">
-                                    Yr {s.current_year} / Sem{" "}
-                                    {s.current_semester}
-                                  </div>
-                                </td>
-                                <td className="px-3 py-3 whitespace-nowrap">
-                                  <div>10th: {s.tenth_percentage}%</div>
-                                  <div>12th: {s.twelfth_percentage}%</div>
-                                </td>
-                                <td className="px-3 py-3 max-w-[200px] text-slate-700">
-                                  {formatSemesterScores(
-                                    s.semester_scores,
-                                    s.score_type
-                                  )}
-                                </td>
-                                <td className="px-3 py-3 max-w-[180px] text-slate-600">
-                                  {s.achievements_till_12th?.trim() || "—"}
-                                </td>
-                                <td className="px-3 py-3 whitespace-nowrap">
-                                  {s.resume_path ? (
-                                    <a
-                                      href={`/api/resumes/${s.id}`}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1 rounded-lg bg-[#2f228c]/[0.08] px-2.5 py-1.5 font-semibold text-[#2f228c] hover:bg-[#2f228c]/15"
-                                    >
-                                      <ExternalLink className="h-3 w-3" />
-                                      View CV
-                                    </a>
-                                  ) : (
-                                    <span className="text-slate-400">None</span>
-                                  )}
-                                </td>
-                              </tr>
-                            ))}
+                            {selectedInterestedStudents.map((s, idx) => {
+                              const currentPlacement = placements.find(
+                                (p) =>
+                                  p.student_email.toLowerCase() ===
+                                    s.email.toLowerCase() &&
+                                  p.company_name.toLowerCase() ===
+                                    selectedCompany.name.toLowerCase()
+                              );
+                              const markResult = async (
+                                status: StudentPlacementStatus
+                              ) => {
+                                const res = await fetch(
+                                  "/api/admin/student-placements",
+                                  {
+                                    method: "POST",
+                                    headers: {
+                                      "Content-Type": "application/json",
+                                    },
+                                    body: JSON.stringify({
+                                      student_email: s.email,
+                                      student_name: s.full_name,
+                                      company_id: selectedCompany.id,
+                                      company_name: selectedCompany.name,
+                                      package_ctc: selectedCompany.package_ctc,
+                                      status,
+                                    }),
+                                  }
+                                );
+                                const data = await res.json();
+                                if (res.ok && data.placement) {
+                                  setPlacements((prev) => [
+                                    data.placement,
+                                    ...prev.filter(
+                                      (x) => x.id !== data.placement.id
+                                    ),
+                                  ]);
+                                  setBanner({
+                                    type: "success",
+                                    text: `Marked ${s.full_name} as ${status} for ${selectedCompany.name}${
+                                      data.emailSent ? " (email sent)." : "."
+                                    }`,
+                                  });
+                                }
+                              };
+                              return (
+                                <tr key={s.id} className="hover:bg-slate-50/70">
+                                  <td className="px-3 py-3 text-slate-500">
+                                    {idx + 1}
+                                  </td>
+                                  <td className="px-3 py-3">
+                                    <div className="font-semibold text-slate-900">
+                                      {s.full_name}
+                                    </div>
+                                    <div className="text-slate-500">{s.email}</div>
+                                  </td>
+                                  <td className="px-3 py-3">
+                                    <div className="font-medium text-slate-800">
+                                      {s.course} ({s.branch})
+                                    </div>
+                                    <div className="text-slate-500">
+                                      Yr {s.current_year} / Sem{" "}
+                                      {s.current_semester}
+                                    </div>
+                                  </td>
+                                  <td className="px-3 py-3 whitespace-nowrap">
+                                    <div>10th: {s.tenth_percentage}%</div>
+                                    <div>12th: {s.twelfth_percentage}%</div>
+                                  </td>
+                                  <td className="px-3 py-3 max-w-[200px] text-slate-700">
+                                    {formatSemesterScores(
+                                      s.semester_scores,
+                                      s.score_type
+                                    )}
+                                  </td>
+                                  <td className="px-3 py-3 max-w-[180px] text-slate-600">
+                                    {s.achievements_till_12th?.trim() || "—"}
+                                  </td>
+                                  <td className="px-3 py-3 whitespace-nowrap">
+                                    {s.resume_path ? (
+                                      <a
+                                        href={`/api/resumes/${s.id}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 rounded-lg bg-[#2f228c]/[0.08] px-2.5 py-1.5 font-semibold text-[#2f228c] hover:bg-[#2f228c]/15"
+                                      >
+                                        <ExternalLink className="h-3 w-3" />
+                                        View CV
+                                      </a>
+                                    ) : (
+                                      <span className="text-slate-400">None</span>
+                                    )}
+                                  </td>
+                                  <td className="px-3 py-3 whitespace-nowrap">
+                                    <div className="flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => void markResult("Selected")}
+                                        className={`rounded-lg px-2 py-1 text-[11px] font-semibold cursor-pointer ${
+                                          currentPlacement?.status === "Selected"
+                                            ? "bg-emerald-600 text-white"
+                                            : "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                        }`}
+                                      >
+                                        Selected
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          void markResult("Not Selected")
+                                        }
+                                        className={`rounded-lg px-2 py-1 text-[11px] font-semibold cursor-pointer ${
+                                          currentPlacement?.status ===
+                                          "Not Selected"
+                                            ? "bg-rose-600 text-white"
+                                            : "border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                                        }`}
+                                      >
+                                        Not Selected
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -1071,16 +1130,21 @@ export function AdminDashboardClient({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Package (CTC) *
+                    Package (CTC) * (LPA added automatically)
                   </label>
-                  <input
-                    type="text"
-                    required
-                    value={packageCtc}
-                    onChange={(e) => setPackageCtc(e.target.value)}
-                    placeholder="e.g., 8.5 LPA"
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
-                  />
+                  <div className="relative">
+                    <input
+                      type="text"
+                      required
+                      value={packageCtc}
+                      onChange={(e) => setPackageCtc(e.target.value)}
+                      placeholder="e.g., 8.5"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 pr-12 text-sm"
+                    />
+                    <span className="pointer-events-none absolute right-3 top-2.5 text-xs font-semibold text-slate-400">
+                      LPA
+                    </span>
+                  </div>
                 </div>
 
                 <div className="sm:col-span-2 space-y-2">

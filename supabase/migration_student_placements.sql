@@ -11,7 +11,7 @@ create table if not exists public.student_placements (
   package_ctc text not null default '',
   ctc_lpa numeric(6,2),
   admin_email text not null,
-  status text not null default 'Selected' check (status in ('Selected', 'Shortlisted', 'Offer Accepted')),
+  status text not null default 'Selected' check (status in ('Selected', 'Not Selected', 'Shortlisted', 'Offer Accepted')),
   remarks text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),

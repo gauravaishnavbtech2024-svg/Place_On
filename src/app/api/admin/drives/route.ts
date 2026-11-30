@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAdminEmail, normalizeEmail } from "@/lib/auth";
+import { formatPackageLpa } from "@/lib/companyValidation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
         : "Technical",
       job_title: String(item.job_title ?? "").trim(),
       eligibility: String(item.eligibility ?? "").trim(),
-      company_package: String(item.company_package ?? "").trim(),
+      company_package: formatPackageLpa(String(item.company_package ?? "")),
       drive_date: item.drive_date ? String(item.drive_date).slice(0, 10) : null,
       remarks: String(item.remarks ?? "").trim(),
     }));
@@ -78,7 +79,7 @@ export async function POST(request: Request) {
       category,
       job_title: String(body.job_title ?? "").trim(),
       eligibility: String(body.eligibility ?? "").trim(),
-      company_package: String(body.company_package ?? "").trim(),
+      company_package: formatPackageLpa(String(body.company_package ?? "")),
       drive_date: body.drive_date ? String(body.drive_date).slice(0, 10) : null,
       remarks: String(body.remarks ?? "").trim(),
     })
@@ -131,7 +132,7 @@ export async function PATCH(request: Request) {
         : "Technical",
       job_title: String(body.job_title ?? "").trim(),
       eligibility: String(body.eligibility ?? "").trim(),
-      company_package: String(body.company_package ?? "").trim(),
+      company_package: formatPackageLpa(String(body.company_package ?? "")),
       drive_date: body.drive_date ? String(body.drive_date).slice(0, 10) : null,
       remarks: String(body.remarks ?? "").trim(),
     })

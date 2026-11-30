@@ -317,6 +317,10 @@ export function UnifiedStudentDirectory({
         ) {
           return false;
         }
+      } else if (selectionFilter === "NOT_SELECTED") {
+        if (!r.studentPlacements.some((p) => p.status === "Not Selected")) {
+          return false;
+        }
       } else if (selectionFilter === "SHORTLISTED") {
         if (!r.studentPlacements.some((p) => p.status === "Shortlisted")) {
           return false;
@@ -638,6 +642,7 @@ export function UnifiedStudentDirectory({
           >
             <option value="ALL">Selection-wise: All Students</option>
             <option value="SELECTED">Selected / Offer Accepted</option>
+            <option value="NOT_SELECTED">Not Selected</option>
             <option value="SHORTLISTED">Shortlisted</option>
             <option value="ANY_PLACEMENT">Any Placement Record</option>
             <option value="INTERESTED_ONLY">Interested (Not Placed Yet)</option>
@@ -809,7 +814,13 @@ export function UnifiedStudentDirectory({
                         {r.studentPlacements.map((p) => (
                           <div
                             key={p.id}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-purple-50 px-2 py-1 text-[11px] font-semibold text-purple-800"
+                            className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold ${
+                              p.status === "Not Selected"
+                                ? "bg-rose-50 text-rose-700"
+                                : p.status === "Shortlisted"
+                                ? "bg-amber-50 text-amber-800"
+                                : "bg-emerald-50 text-emerald-800"
+                            }`}
                           >
                             <Award className="h-3 w-3 shrink-0" />
                             <span>
@@ -821,7 +832,7 @@ export function UnifiedStudentDirectory({
                               <button
                                 type="button"
                                 onClick={() => handleDeletePlacement(p.id)}
-                                className="rounded p-0.5 text-purple-500 hover:bg-purple-100 hover:text-rose-600"
+                                className="rounded p-0.5 opacity-70 hover:bg-black/5 hover:text-rose-600"
                               >
                                 <Trash2 className="h-3 w-3" />
                               </button>
@@ -944,6 +955,7 @@ export function UnifiedStudentDirectory({
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2"
                   >
                     <option value="Selected">Selected</option>
+                    <option value="Not Selected">Not Selected</option>
                     <option value="Shortlisted">Shortlisted</option>
                     <option value="Offer Accepted">Offer Accepted</option>
                   </select>

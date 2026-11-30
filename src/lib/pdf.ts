@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { formatDateTime } from "./dateFormat";
 import { formatSemesterScores } from "./eligibility";
 import type { Company, StudentProfile } from "./types";
 
@@ -32,7 +33,7 @@ export function downloadInterestedStudentsPdf(
 
   doc.setFontSize(9);
   doc.text(
-    `Generated: ${new Date().toLocaleString("en-IN")}`,
+    `Generated: ${formatDateTime(new Date())}`,
     283,
     12,
     { align: "right" }
@@ -48,7 +49,7 @@ export function downloadInterestedStudentsPdf(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   doc.setTextColor(71, 85, 105);
-  const deadlineStr = new Date(company.deadline).toLocaleString("en-IN");
+  const deadlineStr = formatDateTime(company.deadline);
   doc.text(
     `Package: ${company.package_ctc}   |   Location: ${company.location}   |   Deadline: ${deadlineStr}`,
     14,

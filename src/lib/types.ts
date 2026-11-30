@@ -146,6 +146,7 @@ export interface PreRegisteredStudent {
 
 export type StudentPlacementStatus =
   | "Selected"
+  | "Not Selected"
   | "Shortlisted"
   | "Offer Accepted";
 

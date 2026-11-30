@@ -7,6 +7,7 @@ import type {
   Company,
   CompanyResponse,
   PreRegisteredStudent,
+  StudentPlacement,
   StudentProfile,
 } from "@/lib/types";
 
@@ -85,16 +86,22 @@ export default async function StudentPage() {
     if (synced) student = synced;
   }
 
-  const [{ data: companies }, { data: responses }] = await Promise.all([
-    supabase
-      .from("companies")
-      .select("*")
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("company_responses")
-      .select("*")
-      .eq("student_id", user.id),
-  ]);
+  const [{ data: companies }, { data: responses }, { data: placements }] =
+    await Promise.all([
+      supabase
+        .from("companies")
+        .select("*")
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("company_responses")
+        .select("*")
+        .eq("student_id", user.id),
+      adminClient
+        .from("student_placements")
+        .select("*")
+        .eq("student_email", email)
+        .order("updated_at", { ascending: false }),
+    ]);
 
   const fallbackStudent: StudentProfile = (student as StudentProfile) ?? {
     id: user.id,
@@ -122,6 +129,7 @@ export default async function StudentPage() {
       companies={(companies as Company[]) ?? []}
       initialResponses={(responses as CompanyResponse[]) ?? []}
       preRegistered={preRegistered}
+      placements={(placements as StudentPlacement[]) ?? []}
     />
   );
 }

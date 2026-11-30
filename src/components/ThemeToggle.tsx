@@ -1,13 +1,42 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Moon, Sun } from "lucide-react";
+
+function readSavedDark(): boolean {
+  try {
+    const saved = localStorage.getItem("placeon-theme");
+    if (saved === "dark") return true;
+    if (saved === "light") return false;
+  } catch {
+    // Ignore storage errors
+  }
+  return document.documentElement.classList.contains("dark");
+}
 
 export function ThemeToggle() {
   const [isDark, setIsDark] = useState(false);
+  const pathname = usePathname();
 
   useEffect(() => {
-    setIsDark(document.documentElement.classList.contains("dark"));
+    const dark = readSavedDark();
+    setIsDark(dark);
+    document.documentElement.classList.toggle("dark", dark);
+  }, [pathname]);
+
+  useEffect(() => {
+    const onSync = () => {
+      const dark = readSavedDark();
+      setIsDark(dark);
+      document.documentElement.classList.toggle("dark", dark);
+    };
+    window.addEventListener("storage", onSync);
+    window.addEventListener("placeon-theme-change", onSync);
+    return () => {
+      window.removeEventListener("storage", onSync);
+      window.removeEventListener("placeon-theme-change", onSync);
+    };
   }, []);
 
   function toggleTheme() {
@@ -19,6 +48,7 @@ export function ThemeToggle() {
     } catch {
       // Ignore storage errors
     }
+    window.dispatchEvent(new Event("placeon-theme-change"));
   }
 
   return (

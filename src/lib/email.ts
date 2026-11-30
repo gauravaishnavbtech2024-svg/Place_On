@@ -1,5 +1,6 @@
 import { Resend } from "resend";
-import type { Company } from "./types";
+import { formatDateTime } from "./dateFormat";
+import type { Company, StudentPlacementStatus } from "./types";
 
 function escapeHtml(value: string): string {
   return value
@@ -50,10 +51,7 @@ export async function sendCompanyAnnouncementEmails(
   const resend = new Resend(apiKey);
   const fromEmail =
     process.env.RESEND_FROM_EMAIL || "PlaceOn <onboarding@resend.dev>";
-  const deadlineFormatted = new Date(company.deadline).toLocaleString("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  const deadlineFormatted = formatDateTime(company.deadline);
 
   const coursesText = company.allowed_courses?.length
     ? company.allowed_courses.join(", ")
@@ -143,4 +141,65 @@ export async function sendCompanyAnnouncementEmails(
   }
 
   return { sentCount, failedCount };
+}
+
+export async function sendStudentSelectionEmail(params: {
+  studentEmail: string;
+  studentName: string;
+  companyName: string;
+  packageCtc: string;
+  status: StudentPlacementStatus;
+  remarks?: string;
+  appUrl: string;
+}): Promise<{ sent: boolean; skippedReason?: string }> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    return { sent: false, skippedReason: "RESEND_API_KEY not configured." };
+  }
+
+  const resend = new Resend(apiKey);
+  const fromEmail =
+    process.env.RESEND_FROM_EMAIL || "PlaceOn <onboarding@resend.dev>";
+  const isPositive =
+    params.status === "Selected" ||
+    params.status === "Offer Accepted" ||
+    params.status === "Shortlisted";
+  const accentColor = isPositive ? "#059669" : "#dc2626";
+  const portalUrl = `${params.appUrl.replace(/\/$/, "")}/student`;
+
+  const subject = `Placement Result Update: ${params.companyName} — ${params.status}`;
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; background-color: #fdfeff; color: #18162b;">
+      <div style="background: #2f228c; color: #fdfeff; padding: 20px 24px; border-bottom: 3px solid #d7201c; border-radius: 12px 12px 0 0;">
+        <h1 style="margin: 0; font-size: 20px;">PlaceOn &mdash; Placement Result Notification</h1>
+        <p style="margin: 6px 0 0; font-size: 13px; color: #e2e8f0;">IcfaiTech (IU Jaipur) Placement Cell</p>
+      </div>
+      <div style="background: #fdfeff; padding: 24px; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 12px 12px;">
+        <p style="margin: 0 0 12px; font-size: 14px;">Dear <strong>${escapeHtml(params.studentName || params.studentEmail)}</strong>,</p>
+        <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.5;">
+          Your placement result for <strong>${escapeHtml(params.companyName)}</strong> has been updated by the Placement Cell:
+        </p>
+        <div style="padding: 14px 16px; border-radius: 10px; border-left: 4px solid ${accentColor}; background: #f8fafc; margin-bottom: 16px;">
+          <p style="margin: 0; font-size: 16px; font-weight: 700; color: ${accentColor};">Status: ${escapeHtml(params.status)}</p>
+          ${params.packageCtc ? `<p style="margin: 6px 0 0; font-size: 13px; color: #334155;">Package: <strong>${escapeHtml(params.packageCtc)}</strong></p>` : ""}
+          ${params.remarks ? `<p style="margin: 6px 0 0; font-size: 13px; color: #475569;">Remarks: ${escapeHtml(params.remarks)}</p>` : ""}
+        </div>
+        <a href="${escapeHtml(portalUrl)}" style="display: inline-block; background: #2f228c; color: #fdfeff; text-decoration: none; font-weight: 600; font-size: 14px; padding: 10px 18px; border-radius: 8px;">
+          View on PlaceOn Student Portal
+        </a>
+      </div>
+    </div>
+  `;
+
+  try {
+    const { error } = await resend.emails.send({
+      from: fromEmail,
+      to: [params.studentEmail],
+      subject,
+      html,
+    });
+    return { sent: !error };
+  } catch {
+    return { sent: false };
+  }
 }
