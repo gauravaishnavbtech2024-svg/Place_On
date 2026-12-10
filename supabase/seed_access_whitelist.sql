@@ -15,7 +15,8 @@ on conflict (email) do nothing;
 -- 2. Leadership (Dean / Director / HoD) Whitelist
 insert into public.leadership_whitelist (email, added_by)
 values
-  ('nehaag@iujaipur.edu.in', 'seed')
+  ('nehaag@iujaipur.edu.in', 'seed'),
+  ('raunaks@iujaipur.edu.in', 'seed')
 on conflict (email) do nothing;
 
 -- 3. Default Display Names (if admin_profiles table exists)
