@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAdminEmail, normalizeEmail } from "@/lib/auth";
+import { syncCompanyToPipelineDrive } from "@/lib/companyPipelineSync";
 import { parseCompanyPayload } from "@/lib/companyValidation";
 import {
   sendCompanyAnnouncementEmails,
@@ -45,10 +46,17 @@ export async function POST(request: Request) {
   }
 
   const typedCompany = company as Company;
+  const syncedDrive = await syncCompanyToPipelineDrive(
+    client,
+    typedCompany,
+    normalizeEmail(user.email)
+  );
   let emailResult: EmailDispatchResult = {
     sentCount: 0,
     failedCount: 0,
-    skippedReason: sendEmail ? undefined : "Email sending unchecked by admin.",
+    skippedReason: sendEmail
+      ? undefined
+      : "Email sending unchecked by Placement Officer.",
   };
 
   if (sendEmail) {
@@ -77,6 +85,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     company: typedCompany,
+    syncedDrive,
     emailResult,
   });
 }

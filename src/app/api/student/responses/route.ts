@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
-import { isAllowedStudentEmail } from "@/lib/auth";
+import { isAllowedStudentEmail, normalizeEmail } from "@/lib/auth";
+import { resolveCompanyDriveStatus } from "@/lib/companyValidation";
 import { checkStudentEligibility } from "@/lib/eligibility";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type {
   Company,
@@ -51,6 +53,17 @@ export async function POST(request: Request) {
   const typedCompany = company as Company;
   const typedStudent = student as StudentProfile | null;
   const typedExistingResp = existingResp as CompanyResponse | null;
+
+  if (resolveCompanyDriveStatus(typedCompany) !== "Registration Open") {
+    return NextResponse.json(
+      {
+        error: `Applications are closed for this drive (status: ${resolveCompanyDriveStatus(
+          typedCompany
+        )}).`,
+      },
+      { status: 400 }
+    );
+  }
 
   if (new Date(typedCompany.deadline).getTime() <= Date.now()) {
     return NextResponse.json(
@@ -146,4 +159,81 @@ export async function POST(request: Request) {
   }
 
   return NextResponse.json({ response: saved });
+}
+
+export async function DELETE(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user || !isAllowedStudentEmail(user.email)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  const companyId = searchParams.get("company_id")?.trim();
+  if (!companyId) {
+    return NextResponse.json(
+      { error: "company_id is required." },
+      { status: 400 }
+    );
+  }
+
+  const { data: company } = await supabase
+    .from("companies")
+    .select("*")
+    .eq("id", companyId)
+    .maybeSingle();
+
+  if (!company) {
+    return NextResponse.json({ error: "Company not found." }, { status: 404 });
+  }
+
+  const typedCompany = company as Company;
+  if (resolveCompanyDriveStatus(typedCompany) !== "Registration Open") {
+    return NextResponse.json(
+      {
+        error: "Cannot withdraw because registration for this drive is closed.",
+      },
+      { status: 400 }
+    );
+  }
+  if (new Date(typedCompany.deadline).getTime() <= Date.now()) {
+    return NextResponse.json(
+      { error: "Cannot withdraw after the application deadline." },
+      { status: 400 }
+    );
+  }
+
+  const adminClient = createAdminClient() ?? supabase;
+  const studentEmail = normalizeEmail(user.email);
+  const { data: existingPlacement } = await adminClient
+    .from("student_placements")
+    .select("id")
+    .eq("student_email", studentEmail)
+    .ilike("company_name", typedCompany.name)
+    .maybeSingle();
+
+  if (existingPlacement) {
+    return NextResponse.json(
+      {
+        error:
+          "Cannot withdraw because a placement result has already been recorded for this drive.",
+      },
+      { status: 400 }
+    );
+  }
+
+  const { error } = await supabase
+    .from("company_responses")
+    .delete()
+    .eq("company_id", companyId)
+    .eq("student_id", user.id);
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ withdrawn: true });
 }

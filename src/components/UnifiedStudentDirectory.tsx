@@ -360,6 +360,14 @@ export function UnifiedStudentDirectory({
         ) {
           return false;
         }
+      } else if (selectionFilter === "SELECTED_ONLY") {
+        if (!r.studentPlacements.some((p) => p.status === "Selected")) {
+          return false;
+        }
+      } else if (selectionFilter === "OFFER_ACCEPTED") {
+        if (!r.studentPlacements.some((p) => p.status === "Offer Accepted")) {
+          return false;
+        }
       } else if (selectionFilter === "NOT_SELECTED") {
         if (!r.studentPlacements.some((p) => p.status === "Not Selected")) {
           return false;
@@ -702,8 +710,10 @@ export function UnifiedStudentDirectory({
           >
             <option value="ALL">Selection-wise: All Students</option>
             <option value="SELECTED">Selected / Offer Accepted</option>
-            <option value="NOT_SELECTED">Not Selected</option>
+            <option value="SELECTED_ONLY">Selected Only</option>
+            <option value="OFFER_ACCEPTED">Offer Accepted Only</option>
             <option value="SHORTLISTED">Shortlisted</option>
+            <option value="NOT_SELECTED">Not Selected</option>
             <option value="ANY_PLACEMENT">Any Placement Record</option>
             <option value="INTERESTED_ONLY">Applied (Not Placed Yet)</option>
             <option value="NOT_PLACED">Not Placed Yet</option>

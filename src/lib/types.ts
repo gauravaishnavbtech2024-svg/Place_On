@@ -82,6 +82,8 @@ export interface Company {
   min_tenth_percentage: number | null;
   min_twelfth_percentage: number | null;
   min_sem_cgpa: number | null;
+  no_active_backlogs?: boolean;
+  min_graduation_percentage?: number | null;
   created_by: string;
   email_sent_count: number;
   created_at: string;

@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ArrowUpDown,
   Award,
   Briefcase,
   Building2,
@@ -30,14 +29,14 @@ import {
   parseCompanyRoles,
   resolveCompanyDriveStatus,
 } from "@/lib/companyValidation";
-import { COURSES, PLACEMENT_DRIVE_STATUSES } from "@/lib/constants";
+import { PLACEMENT_DRIVE_STATUSES } from "@/lib/constants";
 import { formatDateOnly, formatDateTime } from "@/lib/dateFormat";
 import {
-  calculateAverageScore,
   formatBoardScore,
   formatSemesterScores,
 } from "@/lib/eligibility";
 import { downloadInterestedStudentsPdf } from "@/lib/pdf";
+import { exportAppliedStudentsExcel } from "@/lib/placementExcel";
 import type {
   AdminProfile,
   Company,
@@ -63,8 +62,6 @@ interface LeadershipDashboardClientProps {
   initialPlacements?: StudentPlacement[];
   migrationRequired?: boolean;
 }
-
-type StudentSortOption = "interest_desc" | "interest_asc" | "name_asc";
 
 export function LeadershipDashboardClient({
   viewerEmail,
@@ -94,16 +91,27 @@ export function LeadershipDashboardClient({
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(
     initialCompanies[0]?.id ?? null
   );
+  const [applicantNameSort, setApplicantNameSort] = useState<
+    "none" | "asc" | "desc"
+  >("none");
 
-  // Tab 2: Student Interest Tracker State
-  const [studentQuery, setStudentQuery] = useState("");
-  const [courseFilter, setCourseFilter] = useState("ALL");
-  const [yearFilter, setYearFilter] = useState("ALL");
-  const [interestFilter, setInterestFilter] = useState<
-    "ALL" | "ONE_PLUS" | "TWO_PLUS" | "ZERO"
-  >("ALL");
-  const [studentSortBy, setStudentSortBy] =
-    useState<StudentSortOption>("interest_desc");
+  const adminNameByEmail = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of adminProfiles) {
+      if (p.display_name?.trim()) {
+        m.set(p.email.toLowerCase(), p.display_name.trim());
+      }
+    }
+    return m;
+  }, [adminProfiles]);
+
+  const resolveOfficerLabel = useCallback(
+    (email?: string | null) => {
+      const normalized = (email || "").toLowerCase();
+      return adminNameByEmail.get(normalized) || email || "Unknown";
+    },
+    [adminNameByEmail]
+  );
 
   const responseByCompanyStudent = useMemo(() => {
     const map = new Map<string, CompanyResponse>();
@@ -201,11 +209,13 @@ export function LeadershipDashboardClient({
       if (statusFilter !== "ALL" && cStatus !== statusFilter) return false;
 
       if (!q) return true;
+      const officerName = resolveOfficerLabel(c.created_by).toLowerCase();
       return (
         c.name.toLowerCase().includes(q) ||
         c.role.toLowerCase().includes(q) ||
         c.location.toLowerCase().includes(q) ||
-        adminEmail.includes(q)
+        adminEmail.includes(q) ||
+        officerName.includes(q)
       );
     });
     return sortCompanies(filtered, companySortBy);
@@ -215,6 +225,7 @@ export function LeadershipDashboardClient({
     statusFilter,
     companyQuery,
     companySortBy,
+    resolveOfficerLabel,
   ]);
 
   // Keep selectedCompanyId synced when filters hide the previously selected company
@@ -240,72 +251,29 @@ export function LeadershipDashboardClient({
 
   const selectedInterestedStudents = useMemo(() => {
     if (!selectedCompany) return [];
-    return countsByCompany.get(selectedCompany.id)?.interested ?? [];
-  }, [selectedCompany, countsByCompany]);
-
-  // Student Interest Tracker rows
-  const filteredAndSortedStudents = useMemo(() => {
-    const q = studentQuery.trim().toLowerCase();
-    const rows = initialStudents
-      .map((s) => ({
-        student: s,
-        interestedCompanies: interestedCompaniesByStudent.get(s.id) ?? [],
-      }))
-      .filter(({ student: s, interestedCompanies }) => {
-        if (courseFilter !== "ALL" && s.course !== courseFilter) return false;
-        if (yearFilter !== "ALL" && String(s.current_year) !== yearFilter)
-          return false;
-
-        if (interestFilter === "ONE_PLUS" && interestedCompanies.length < 1)
-          return false;
-        if (interestFilter === "TWO_PLUS" && interestedCompanies.length < 2)
-          return false;
-        if (interestFilter === "ZERO" && interestedCompanies.length !== 0)
-          return false;
-
-        if (!q) return true;
-        const matchesStudent =
-          s.full_name.toLowerCase().includes(q) ||
-          s.email.toLowerCase().includes(q) ||
-          s.branch.toLowerCase().includes(q);
-        const matchesCompany = interestedCompanies.some(
-          (c) =>
-            c.name.toLowerCase().includes(q) ||
-            c.role.toLowerCase().includes(q)
-        );
-        return matchesStudent || matchesCompany;
-      });
-
-    return rows.sort((a, b) => {
-      if (studentSortBy === "interest_desc") {
-        const diff =
-          b.interestedCompanies.length - a.interestedCompanies.length;
-        if (diff !== 0) return diff;
-        return (a.student.full_name || a.student.email).localeCompare(
-          b.student.full_name || b.student.email
-        );
-      }
-      if (studentSortBy === "interest_asc") {
-        const diff =
-          a.interestedCompanies.length - b.interestedCompanies.length;
-        if (diff !== 0) return diff;
-        return (a.student.full_name || a.student.email).localeCompare(
-          b.student.full_name || b.student.email
-        );
-      }
-      return (a.student.full_name || a.student.email).localeCompare(
-        b.student.full_name || b.student.email
+    const list = [...(countsByCompany.get(selectedCompany.id)?.interested ?? [])];
+    if (applicantNameSort === "asc") {
+      list.sort((a, b) =>
+        (a.full_name || a.email).localeCompare(b.full_name || b.email)
       );
-    });
-  }, [
-    initialStudents,
-    interestedCompaniesByStudent,
-    studentQuery,
-    courseFilter,
-    yearFilter,
-    interestFilter,
-    studentSortBy,
-  ]);
+    } else if (applicantNameSort === "desc") {
+      list.sort((a, b) =>
+        (b.full_name || b.email).localeCompare(a.full_name || a.email)
+      );
+    }
+    return list;
+  }, [selectedCompany, countsByCompany, applicantNameSort]);
+
+  const selectedApplicantResponsesByStudentId = useMemo(() => {
+    const map = new Map<string, CompanyResponse>();
+    if (!selectedCompany) return map;
+    for (const r of initialResponses) {
+      if (r.company_id === selectedCompany.id) {
+        map.set(r.student_id, r);
+      }
+    }
+    return map;
+  }, [selectedCompany, initialResponses]);
 
   const activeInterestedStudentsCount = useMemo(
     () =>
@@ -319,6 +287,62 @@ export function LeadershipDashboardClient({
     () => initialResponses.filter((r) => r.status === "interested").length,
     [initialResponses]
   );
+
+  const placedStudentsCount = useMemo(() => {
+    const placedEmails = new Set<string>();
+    for (const p of initialPlacements) {
+      if (p.status === "Selected" || p.status === "Offer Accepted") {
+        placedEmails.add(p.student_email.toLowerCase());
+      }
+    }
+    return placedEmails.size;
+  }, [initialPlacements]);
+
+  const courseFunnelRows = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        course: string;
+        total: number;
+        applied: number;
+        shortlisted: number;
+        placed: number;
+      }
+    >();
+    const placementsByEmail = new Map<string, StudentPlacement[]>();
+    for (const p of initialPlacements) {
+      const em = p.student_email.toLowerCase();
+      const arr = placementsByEmail.get(em) ?? [];
+      arr.push(p);
+      placementsByEmail.set(em, arr);
+    }
+
+    for (const s of initialStudents) {
+      const course = s.course || "Other";
+      const cur = map.get(course) ?? {
+        course,
+        total: 0,
+        applied: 0,
+        shortlisted: 0,
+        placed: 0,
+      };
+      cur.total += 1;
+      if ((interestedCompaniesByStudent.get(s.id)?.length ?? 0) > 0) {
+        cur.applied += 1;
+      }
+      const sp = placementsByEmail.get(s.email.toLowerCase()) ?? [];
+      if (sp.some((p) => p.status === "Shortlisted")) {
+        cur.shortlisted += 1;
+      }
+      if (
+        sp.some((p) => p.status === "Selected" || p.status === "Offer Accepted")
+      ) {
+        cur.placed += 1;
+      }
+      map.set(course, cur);
+    }
+    return Array.from(map.values()).sort((a, b) => b.total - a.total);
+  }, [initialStudents, interestedCompaniesByStudent, initialPlacements]);
 
   return (
     <div className="min-h-screen bg-[#fdfeff]">
@@ -354,7 +378,12 @@ export function LeadershipDashboardClient({
               {initialCompanies.length}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Posted by {adminSummaries.length} Placement Officer(s)
+              {
+                initialCompanies.filter(
+                  (c) => resolveCompanyDriveStatus(c) === "Registration Open"
+                ).length
+              }{" "}
+              open &bull; {adminSummaries.length} Placement Officer(s)
             </p>
           </div>
 
@@ -372,19 +401,22 @@ export function LeadershipDashboardClient({
               </span>
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Students interested in at least 1 company
+              Students who applied to at least 1 company
             </p>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-[#fdfeff] p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Total Interest Entries
+                Total Applications &amp; Placed
               </span>
               <CheckCircle2 className="h-5 w-5 text-[#2f228c]" />
             </div>
             <p className="mt-2 text-3xl font-extrabold text-[#18162b]">
-              {totalInterestedCount}
+              {totalInterestedCount}{" "}
+              <span className="text-base font-semibold text-emerald-700">
+                ({placedStudentsCount} placed)
+              </span>
             </p>
             <p className="mt-1 text-xs text-slate-500">
               Avg{" "}
@@ -393,7 +425,7 @@ export function LeadershipDashboardClient({
                     totalInterestedCount / activeInterestedStudentsCount
                   ).toFixed(1)
                 : "0.0"}{" "}
-              companies per participating student
+              applications per participating student
             </p>
           </div>
         </div>
@@ -423,7 +455,7 @@ export function LeadershipDashboardClient({
             }`}
           >
             <UserCheck className="h-4 w-4" />
-            Student Interest Tracker ({initialStudents.length})
+            All Students &amp; Applications ({initialStudents.length})
           </button>
 
           <button
@@ -515,7 +547,7 @@ export function LeadershipDashboardClient({
                     </option>
                     {adminSummaries.map((admin) => (
                       <option key={admin.email} value={admin.email}>
-                        {admin.email} ({admin.companyCount})
+                        {resolveOfficerLabel(admin.email)} ({admin.companyCount})
                       </option>
                     ))}
                   </select>
@@ -570,7 +602,7 @@ export function LeadershipDashboardClient({
                             : "border-slate-200 bg-[#fdfeff] text-slate-700 hover:border-[#2f228c]/40"
                         }`}
                       >
-                        <span>{admin.email}</span>
+                        <span>{resolveOfficerLabel(admin.email)}</span>
                         <span
                           className={`rounded-full px-1.5 py-0.5 text-[10px] ${
                             active
@@ -599,7 +631,6 @@ export function LeadershipDashboardClient({
                   filteredAndSortedCompanies.map((company) => {
                     const stats = countsByCompany.get(company.id);
                     const interestedCount = stats?.interested.length ?? 0;
-                    const notInterestedCount = stats?.notInterestedCount ?? 0;
                     const cStatus = resolveCompanyDriveStatus(company);
                     const isSelected = selectedCompany?.id === company.id;
 
@@ -648,7 +679,7 @@ export function LeadershipDashboardClient({
                         </div>
 
                         <div className="mt-2.5 text-[11px] font-medium text-[#d7201c] truncate">
-                          Posted by: {company.created_by}
+                          Posted by: {resolveOfficerLabel(company.created_by)}
                         </div>
 
                         <div className="mt-2 flex items-center justify-between text-xs text-slate-600">
@@ -698,7 +729,7 @@ export function LeadershipDashboardClient({
 
                         <div className="mt-2.5 flex flex-wrap gap-3 text-xs text-slate-600">
                           <span className="inline-flex items-center gap-1 rounded-md bg-[#d7201c]/[0.08] px-2 py-0.5 font-semibold text-[#d7201c]">
-                            Posted by: {selectedCompany.created_by}
+                            Posted by: {resolveOfficerLabel(selectedCompany.created_by)}
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <MapPin className="h-3.5 w-3.5 text-slate-400" />
@@ -721,21 +752,43 @@ export function LeadershipDashboardClient({
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={selectedInterestedStudents.length === 0}
-                        onClick={() =>
-                          downloadInterestedStudentsPdf(
-                            selectedCompany,
-                            selectedInterestedStudents,
-                            window.location.origin
-                          )
-                        }
-                        className="inline-flex items-center gap-2 rounded-xl bg-[#2f228c] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#fdfeff] shadow-sm hover:bg-[#23186d] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                      >
-                        <Download className="h-4 w-4" />
-                        Download Applied List (PDF)
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={selectedInterestedStudents.length === 0}
+                          onClick={() =>
+                            downloadInterestedStudentsPdf(
+                              selectedCompany,
+                              selectedInterestedStudents,
+                              window.location.origin,
+                              selectedApplicantResponsesByStudentId
+                            )
+                          }
+                          className="inline-flex items-center gap-2 rounded-xl bg-[#2f228c] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#fdfeff] shadow-sm hover:bg-[#23186d] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          <Download className="h-4 w-4" />
+                          Applied PDF
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={selectedInterestedStudents.length === 0}
+                          onClick={() =>
+                            exportAppliedStudentsExcel({
+                              company: selectedCompany,
+                              students: selectedInterestedStudents,
+                              responseByStudentId:
+                                selectedApplicantResponsesByStudentId,
+                              placements: initialPlacements,
+                              appOrigin: window.location.origin,
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          <Download className="h-4 w-4" />
+                          Applied Excel
+                        </button>
+                      </div>
                     </div>
 
                     <p className="text-sm text-slate-600 whitespace-pre-line">
@@ -795,7 +848,26 @@ export function LeadershipDashboardClient({
                               <tr>
                                 <th className="px-3 py-2.5 font-semibold">#</th>
                                 <th className="px-3 py-2.5 font-semibold">
-                                  Name &amp; Email
+                                  <div className="flex items-center gap-1.5">
+                                    <span>Name &amp; Email</span>
+                                    <select
+                                      aria-label="Sort applicants by name"
+                                      value={applicantNameSort}
+                                      onChange={(e) =>
+                                        setApplicantNameSort(
+                                          e.target.value as
+                                            | "none"
+                                            | "asc"
+                                            | "desc"
+                                        )
+                                      }
+                                      className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-700"
+                                    >
+                                      <option value="none">Default</option>
+                                      <option value="asc">A → Z</option>
+                                      <option value="desc">Z → A</option>
+                                    </select>
+                                  </div>
                                 </th>
                                 <th className="px-3 py-2.5 font-semibold">
                                   Course / Year
@@ -946,242 +1018,71 @@ export function LeadershipDashboardClient({
           </div>
         )}
 
-        {/* TAB 2: STUDENT INTEREST TRACKER */}
+        {/* TAB 2: ALL STUDENTS & APPLICATIONS + COURSE FUNNEL */}
         {activeTab === "students" && (
-          <UnifiedStudentDirectory
-            students={initialStudents}
-            preRegisteredStudents={initialPreRegistered}
-            companies={initialCompanies}
-            responses={initialResponses}
-            placements={initialPlacements}
-            adminProfiles={adminProfiles}
-            canEditSelections={false}
-          />
-        )}
-
-        {false && (
-          <div className="rounded-2xl border border-slate-200 bg-[#fdfeff] p-6 shadow-sm space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-bold text-[#18162b]">
-                  Student Interest Tracker
-                </h2>
-                <p className="text-xs text-slate-500">
-                  See how many companies each student is interested in, which
-                  companies they selected, and who posted each drive.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
-                  <input
-                    type="text"
-                    value={studentQuery}
-                    onChange={(e) => setStudentQuery(e.target.value)}
-                    placeholder="Search student or company..."
-                    className="rounded-xl border border-slate-300 pl-8 pr-3 py-2 text-xs text-slate-900 focus:border-[#2f228c] focus:outline-none"
-                  />
+          <div className="space-y-5">
+            {courseFunnelRows.length > 0 && (
+              <div className="rounded-2xl border border-slate-200 bg-[#fdfeff] p-5 shadow-sm space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Department / Course Placement Funnel
+                  </h3>
+                  <span className="text-xs text-slate-500">
+                    Executive overview by program
+                  </span>
                 </div>
-
-                <select
-                  aria-label="Filter by course"
-                  value={courseFilter}
-                  onChange={(e) => setCourseFilter(e.target.value)}
-                  className="rounded-xl border border-slate-300 bg-[#fdfeff] px-3 py-2 text-xs text-slate-700"
-                >
-                  <option value="ALL">All Courses</option>
-                  {COURSES.map((c) => (
-                    <option key={c.name} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-
-                <select
-                  aria-label="Filter by year"
-                  value={yearFilter}
-                  onChange={(e) => setYearFilter(e.target.value)}
-                  className="rounded-xl border border-slate-300 bg-[#fdfeff] px-3 py-2 text-xs text-slate-700"
-                >
-                  <option value="ALL">All Years</option>
-                  {[1, 2, 3, 4].map((yr) => (
-                    <option key={yr} value={String(yr)}>
-                      Year {yr}
-                    </option>
-                  ))}
-                </select>
-
-                <select
-                  aria-label="Filter by interest count"
-                  value={interestFilter}
-                  onChange={(e) =>
-                    setInterestFilter(
-                      e.target.value as "ALL" | "ONE_PLUS" | "TWO_PLUS" | "ZERO"
-                    )
-                  }
-                  className="rounded-xl border border-slate-300 bg-[#fdfeff] px-3 py-2 text-xs text-slate-700"
-                >
-                  <option value="ALL">All Students</option>
-                  <option value="ONE_PLUS">1+ Companies</option>
-                  <option value="TWO_PLUS">2+ Companies</option>
-                  <option value="ZERO">0 Companies</option>
-                </select>
-
-                <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-[#fdfeff] px-2.5 py-1.5">
-                  <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                  <select
-                    aria-label="Sort students"
-                    value={studentSortBy}
-                    onChange={(e) =>
-                      setStudentSortBy(e.target.value as StudentSortOption)
-                    }
-                    className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer"
-                  >
-                    <option value="interest_desc">
-                      Interested Count: High to Low
-                    </option>
-                    <option value="interest_asc">
-                      Interested Count: Low to High
-                    </option>
-                    <option value="name_asc">Name: A to Z</option>
-                  </select>
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+                    <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
+                      <tr>
+                        <th className="px-3 py-2.5">Course</th>
+                        <th className="px-3 py-2.5 text-right">Students</th>
+                        <th className="px-3 py-2.5 text-right">Applied (1+)</th>
+                        <th className="px-3 py-2.5 text-right">Shortlisted</th>
+                        <th className="px-3 py-2.5 text-right">Placed / Selected</th>
+                        <th className="px-3 py-2.5 text-right">Placement %</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 bg-white">
+                      {courseFunnelRows.map((row) => (
+                        <tr key={row.course} className="hover:bg-slate-50/70">
+                          <td className="px-3 py-2 font-semibold text-slate-900">
+                            {row.course}
+                          </td>
+                          <td className="px-3 py-2 text-right text-slate-700">
+                            {row.total}
+                          </td>
+                          <td className="px-3 py-2 text-right font-medium text-[#2f228c]">
+                            {row.applied}
+                          </td>
+                          <td className="px-3 py-2 text-right text-amber-700">
+                            {row.shortlisted}
+                          </td>
+                          <td className="px-3 py-2 text-right font-bold text-emerald-700">
+                            {row.placed}
+                          </td>
+                          <td className="px-3 py-2 text-right text-slate-700">
+                            {row.total > 0
+                              ? `${((row.placed / row.total) * 100).toFixed(1)}%`
+                              : "0.0%"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              </div>
-            </div>
-
-            {filteredAndSortedStudents.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">
-                No matching students found.
-              </div>
-            ) : (
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-700">
-                    <tr>
-                      <th className="px-3 py-2.5 font-semibold">#</th>
-                      <th className="px-3 py-2.5 font-semibold">Student</th>
-                      <th className="px-3 py-2.5 font-semibold">
-                        Course &amp; Year
-                      </th>
-                      <th className="px-3 py-2.5 font-semibold">
-                        Academic Scores
-                      </th>
-                      <th className="px-3 py-2.5 font-semibold">
-                        Interested Count
-                      </th>
-                      <th className="px-3 py-2.5 font-semibold">
-                        Interested Companies
-                      </th>
-                      <th className="px-3 py-2.5 font-semibold">CV</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 bg-[#fdfeff]">
-                    {filteredAndSortedStudents.map(
-                      ({ student: s, interestedCompanies }, idx) => {
-                        const { average } = calculateAverageScore(
-                          s.semester_scores,
-                          s.score_type
-                        );
-                        return (
-                          <tr key={s.id} className="hover:bg-slate-50/70">
-                            <td className="px-3 py-3 text-slate-500">
-                              {idx + 1}
-                            </td>
-                            <td className="px-3 py-3">
-                              <div className="font-semibold text-slate-900">
-                                {s.full_name || "Unnamed"}
-                              </div>
-                              <div className="text-slate-500">{s.email}</div>
-                            </td>
-                            <td className="px-3 py-3 whitespace-nowrap">
-                              <div className="font-medium text-slate-800">
-                                {s.course} ({s.branch || "—"})
-                              </div>
-                              <div className="text-slate-500">
-                                Yr {s.current_year} / Sem {s.current_semester}
-                              </div>
-                            </td>
-                            <td className="px-3 py-3 whitespace-nowrap">
-                              <div>
-                                10th: {s.tenth_percentage}% | 12th:{" "}
-                                {s.twelfth_percentage}%
-                              </div>
-                              <div className="text-slate-500">
-                                Sem Avg:{" "}
-                                {average !== null
-                                  ? `${average}${
-                                      s.score_type === "PERCENTAGE"
-                                        ? "%"
-                                        : " CGPA"
-                                    }`
-                                  : "N/A"}
-                              </div>
-                            </td>
-                            <td className="px-3 py-3 whitespace-nowrap">
-                              <span
-                                className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold ${
-                                  interestedCompanies.length > 0
-                                    ? "bg-[#2f228c]/10 text-[#2f228c]"
-                                    : "bg-slate-100 text-slate-500"
-                                }`}
-                              >
-                                {interestedCompanies.length}{" "}
-                                {interestedCompanies.length === 1
-                                  ? "Company"
-                                  : "Companies"}
-                              </span>
-                            </td>
-                            <td className="px-3 py-3 max-w-[340px]">
-                              {interestedCompanies.length === 0 ? (
-                                <span className="text-slate-400">
-                                  No companies selected yet
-                                </span>
-                              ) : (
-                                <div className="flex flex-wrap gap-1.5">
-                                  {interestedCompanies.map((c) => (
-                                    <button
-                                      key={c.id}
-                                      type="button"
-                                      title={`Role: ${c.role} | Posted by: ${c.created_by}`}
-                                      onClick={() => {
-                                        setSelectedCompanyId(c.id);
-                                        setActiveTab("companies");
-                                      }}
-                                      className="inline-flex items-center gap-1 rounded-lg border border-[#2f228c]/20 bg-[#2f228c]/[0.05] px-2 py-1 text-[11px] font-semibold text-[#2f228c] hover:bg-[#2f228c] hover:text-[#fdfeff] transition-colors cursor-pointer"
-                                    >
-                                      <span>{c.name}</span>
-                                      <span className="opacity-75">
-                                        ({c.package_ctc})
-                                      </span>
-                                    </button>
-                                  ))}
-                                </div>
-                              )}
-                            </td>
-                            <td className="px-3 py-3 whitespace-nowrap">
-                              {s.resume_path ? (
-                                <a
-                                  href={`/api/resumes/${s.id}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 font-semibold text-[#2f228c] hover:underline"
-                                >
-                                  <ExternalLink className="h-3 w-3" />
-                                  Open CV
-                                </a>
-                              ) : (
-                                <span className="text-slate-400">None</span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      }
-                    )}
-                  </tbody>
-                </table>
               </div>
             )}
+
+            <UnifiedStudentDirectory
+              students={initialStudents}
+              preRegisteredStudents={initialPreRegistered}
+              companies={initialCompanies}
+              responses={initialResponses}
+              placements={initialPlacements}
+              adminProfiles={adminProfiles}
+              canEditSelections={false}
+            />
           </div>
         )}
       </main>

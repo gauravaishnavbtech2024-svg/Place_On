@@ -15,7 +15,6 @@ import {
   Paperclip,
   Pencil,
   Plus,
-  Search,
   Trash2,
   Upload,
   Users,
@@ -35,6 +34,7 @@ import { COURSES, PLACEMENT_DRIVE_STATUSES } from "@/lib/constants";
 import { formatDateOnly, formatDateTime } from "@/lib/dateFormat";
 import { formatBoardScore, formatSemesterScores } from "@/lib/eligibility";
 import { downloadInterestedStudentsPdf } from "@/lib/pdf";
+import { exportAppliedStudentsExcel } from "@/lib/placementExcel";
 import type {
   AdminProfile,
   Company,
@@ -118,20 +118,21 @@ export function AdminDashboardClient({
   const [minTenth, setMinTenth] = useState("");
   const [minTwelfth, setMinTwelfth] = useState("");
   const [minSemCgpa, setMinSemCgpa] = useState("");
+  const [noActiveBacklogs, setNoActiveBacklogs] = useState(false);
+  const [minGraduation, setMinGraduation] = useState("");
   const [sendEmail, setSendEmail] = useState(true);
   const [postingCompany, setPostingCompany] = useState(false);
+  const [applicantNameSort, setApplicantNameSort] = useState<
+    "none" | "asc" | "desc"
+  >("none");
+  const [selectedApplicantIds, setSelectedApplicantIds] = useState<string[]>(
+    []
+  );
+  const [bulkMarking, setBulkMarking] = useState(false);
   const [banner, setBanner] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
-
-  // Students Directory Filter State
-  const [studentQuery, setStudentQuery] = useState("");
-  const [courseFilter, setCourseFilter] = useState("ALL");
-  const [yearFilter, setYearFilter] = useState("ALL");
-  const [completionFilter, setCompletionFilter] = useState<
-    "ALL" | "COMPLETED" | "INCOMPLETE"
-  >("ALL");
 
   const responseByCompanyStudent = useMemo(() => {
     const map = new Map<string, CompanyResponse>();
@@ -187,8 +188,29 @@ export function AdminDashboardClient({
 
   const selectedInterestedStudents = useMemo(() => {
     if (!selectedCompany) return [];
-    return countsByCompany.get(selectedCompany.id)?.interested ?? [];
-  }, [selectedCompany, countsByCompany]);
+    const list = [...(countsByCompany.get(selectedCompany.id)?.interested ?? [])];
+    if (applicantNameSort === "asc") {
+      list.sort((a, b) =>
+        (a.full_name || a.email).localeCompare(b.full_name || b.email)
+      );
+    } else if (applicantNameSort === "desc") {
+      list.sort((a, b) =>
+        (b.full_name || b.email).localeCompare(a.full_name || a.email)
+      );
+    }
+    return list;
+  }, [selectedCompany, countsByCompany, applicantNameSort]);
+
+  const selectedApplicantResponsesByStudentId = useMemo(() => {
+    const map = new Map<string, CompanyResponse>();
+    if (!selectedCompany) return map;
+    for (const r of responses) {
+      if (r.company_id === selectedCompany.id) {
+        map.set(r.student_id, r);
+      }
+    }
+    return map;
+  }, [selectedCompany, responses]);
 
   const completedStudentsCount = useMemo(
     () => students.filter((s) => s.profile_completed).length,
@@ -199,27 +221,6 @@ export function AdminDashboardClient({
     () => responses.filter((r) => r.status === "interested").length,
     [responses]
   );
-
-  const filteredStudents = useMemo(() => {
-    const q = studentQuery.trim().toLowerCase();
-    return students.filter((s) => {
-      if (courseFilter !== "ALL" && s.course !== courseFilter) return false;
-      if (yearFilter !== "ALL" && String(s.current_year) !== yearFilter)
-        return false;
-      if (completionFilter === "COMPLETED" && !s.profile_completed)
-        return false;
-      if (completionFilter === "INCOMPLETE" && s.profile_completed)
-        return false;
-
-      if (!q) return true;
-      return (
-        s.full_name.toLowerCase().includes(q) ||
-        s.email.toLowerCase().includes(q) ||
-        s.branch.toLowerCase().includes(q) ||
-        (s.achievements_till_12th || "").toLowerCase().includes(q)
-      );
-    });
-  }, [students, studentQuery, courseFilter, yearFilter, completionFilter]);
 
   function toggleCourseSelection(courseName: string) {
     setAllowedCourses((prev) =>
@@ -251,6 +252,8 @@ export function AdminDashboardClient({
     setMinTenth("");
     setMinTwelfth("");
     setMinSemCgpa("");
+    setNoActiveBacklogs(false);
+    setMinGraduation("");
     setSendEmail(true);
     setShowPostModal(true);
   }
@@ -283,6 +286,13 @@ export function AdminDashboardClient({
     );
     setMinSemCgpa(
       company.min_sem_cgpa !== null ? String(company.min_sem_cgpa) : ""
+    );
+    setNoActiveBacklogs(Boolean(company.no_active_backlogs));
+    setMinGraduation(
+      company.min_graduation_percentage !== null &&
+        company.min_graduation_percentage !== undefined
+        ? String(company.min_graduation_percentage)
+        : ""
     );
     setSendEmail(false);
     setShowPostModal(true);
@@ -357,6 +367,8 @@ export function AdminDashboardClient({
         min_tenth_percentage: company.min_tenth_percentage,
         min_twelfth_percentage: company.min_twelfth_percentage,
         min_sem_cgpa: company.min_sem_cgpa,
+        no_active_backlogs: Boolean(company.no_active_backlogs),
+        min_graduation_percentage: company.min_graduation_percentage ?? null,
         send_email: false,
       }),
     });
@@ -365,10 +377,69 @@ export function AdminDashboardClient({
       setCompanies((prev) =>
         prev.map((c) => (c.id === company.id ? json.company : c))
       );
+      if (json.syncedDrive) {
+        const sd = json.syncedDrive as PlacementDrive;
+        setDrives((prev) =>
+          prev.some((d) => d.id === sd.id)
+            ? prev.map((d) => (d.id === sd.id ? sd : d))
+            : [sd, ...prev]
+        );
+      }
       setBanner({
         type: "success",
         text: `Updated "${company.name}" status to ${nextStatus}.`,
       });
+    }
+  }
+
+  async function handleBulkMark(status: StudentPlacementStatus) {
+    if (!selectedCompany || selectedApplicantIds.length === 0) return;
+    setBulkMarking(true);
+    setBanner(null);
+    try {
+      const targetStudents = selectedInterestedStudents.filter((s) =>
+        selectedApplicantIds.includes(s.id)
+      );
+      const res = await fetch("/api/admin/student-placements", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          entries: targetStudents.map((s) => ({
+            student_email: s.email,
+            student_name: s.full_name,
+            company_id: selectedCompany.id,
+            company_name: selectedCompany.name,
+            package_ctc: selectedCompany.package_ctc,
+            status,
+          })),
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && Array.isArray(json.placements)) {
+        const updated = json.placements as StudentPlacement[];
+        const updatedIds = new Set(updated.map((x) => x.id));
+        setPlacements((prev) => [
+          ...updated,
+          ...prev.filter((x) => !updatedIds.has(x.id)),
+        ]);
+        setSelectedApplicantIds([]);
+        setBanner({
+          type: "success",
+          text: `Marked ${updated.length} student(s) as ${status} for ${selectedCompany.name} (${json.emailedCount ?? 0} email(s) sent).`,
+        });
+      } else {
+        setBanner({
+          type: "error",
+          text: json.error || "Failed to update placement results.",
+        });
+      }
+    } catch {
+      setBanner({
+        type: "error",
+        text: "Network error during bulk marking.",
+      });
+    } finally {
+      setBulkMarking(false);
     }
   }
 
@@ -415,6 +486,8 @@ export function AdminDashboardClient({
           min_tenth_percentage: minTenth || null,
           min_twelfth_percentage: minTwelfth || null,
           min_sem_cgpa: minSemCgpa || null,
+          no_active_backlogs: noActiveBacklogs,
+          min_graduation_percentage: minGraduation || null,
           send_email: sendEmail,
         }),
       });
@@ -438,6 +511,14 @@ export function AdminDashboardClient({
         } else {
           setCompanies((prev) => [saved, ...prev]);
           setSelectedCompanyId(saved.id);
+        }
+        if (json.syncedDrive) {
+          const sd = json.syncedDrive as PlacementDrive;
+          setDrives((prev) =>
+            prev.some((d) => d.id === sd.id)
+              ? prev.map((d) => (d.id === sd.id ? sd : d))
+              : [sd, ...prev]
+          );
         }
         setShowPostModal(false);
         setEditingCompany(null);
@@ -579,10 +660,10 @@ export function AdminDashboardClient({
             <p className="mt-1 text-xs text-slate-500">
               {
                 companies.filter(
-                  (c) => new Date(c.deadline).getTime() > Date.now()
+                  (c) => resolveCompanyDriveStatus(c) === "Registration Open"
                 ).length
               }{" "}
-              currently open for responses
+              currently open for applications
             </p>
           </div>
 
@@ -839,13 +920,33 @@ export function AdminDashboardClient({
                           downloadInterestedStudentsPdf(
                             selectedCompany,
                             selectedInterestedStudents,
-                            window.location.origin
+                            window.location.origin,
+                            selectedApplicantResponsesByStudentId
                           )
                         }
                         className="inline-flex items-center gap-2 rounded-xl bg-[#2f228c] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#fdfeff] shadow-sm hover:bg-[#23186d] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Download className="h-4 w-4" />
-                        Download Applied List (PDF)
+                        Applied PDF
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={selectedInterestedStudents.length === 0}
+                        onClick={() =>
+                          exportAppliedStudentsExcel({
+                            company: selectedCompany,
+                            students: selectedInterestedStudents,
+                            responseByStudentId:
+                              selectedApplicantResponsesByStudentId,
+                            placements,
+                            appOrigin: window.location.origin,
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        <Download className="h-4 w-4" />
+                        Applied Excel
                       </button>
 
                       <select
@@ -945,10 +1046,35 @@ export function AdminDashboardClient({
 
                   {/* Applied Students Table */}
                   <div>
-                    <div className="mb-3 flex items-center justify-between">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-base font-bold text-slate-900">
                         Applied Students ({selectedInterestedStudents.length})
                       </h3>
+                      {selectedApplicantIds.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#2f228c]/20 bg-[#2f228c]/[0.05] px-3 py-1.5 text-xs">
+                          <span className="font-semibold text-[#2f228c]">
+                            {selectedApplicantIds.length} selected:
+                          </span>
+                          {(
+                            [
+                              "Shortlisted",
+                              "Selected",
+                              "Offer Accepted",
+                              "Not Selected",
+                            ] as StudentPlacementStatus[]
+                          ).map((st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              disabled={bulkMarking}
+                              onClick={() => void handleBulkMark(st)}
+                              className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 border border-slate-200 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                            >
+                              {bulkMarking ? "..." : `Mark ${st}`}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     {selectedInterestedStudents.length === 0 ? (
@@ -961,18 +1087,61 @@ export function AdminDashboardClient({
                         <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
                           <thead className="bg-slate-50 text-slate-700">
                             <tr>
+                              <th className="px-3 py-2.5 font-semibold">
+                                <input
+                                  type="checkbox"
+                                  aria-label="Select all applicants"
+                                  checked={
+                                    selectedInterestedStudents.length > 0 &&
+                                    selectedInterestedStudents.every((s) =>
+                                      selectedApplicantIds.includes(s.id)
+                                    )
+                                  }
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setSelectedApplicantIds(
+                                        selectedInterestedStudents.map(
+                                          (s) => s.id
+                                        )
+                                      );
+                                    } else {
+                                      setSelectedApplicantIds([]);
+                                    }
+                                  }}
+                                  className="rounded border-slate-300"
+                                />
+                              </th>
                               <th className="px-3 py-2.5 font-semibold">#</th>
                               <th className="px-3 py-2.5 font-semibold">
-                                Name &amp; Email
+                                <div className="flex items-center gap-1.5">
+                                  <span>Name &amp; Email</span>
+                                  <select
+                                    aria-label="Sort applicants by name"
+                                    value={applicantNameSort}
+                                    onChange={(e) =>
+                                      setApplicantNameSort(
+                                        e.target.value as
+                                          | "none"
+                                          | "asc"
+                                          | "desc"
+                                      )
+                                    }
+                                    className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-700"
+                                  >
+                                    <option value="none">Default</option>
+                                    <option value="asc">A → Z</option>
+                                    <option value="desc">Z → A</option>
+                                  </select>
+                                </div>
                               </th>
                               <th className="px-3 py-2.5 font-semibold">
                                 Course / Year
                               </th>
                               <th className="px-3 py-2.5 font-semibold">
-                                10th / 12th
+                                10th / 12th / Grad
                               </th>
                               <th className="px-3 py-2.5 font-semibold">
-                                Past Sem Scores
+                                Past Sem &amp; Backlogs
                               </th>
                               <th className="px-3 py-2.5 font-semibold">
                                 Special Achievements / Experience
@@ -1033,6 +1202,23 @@ export function AdminDashboardClient({
                               };
                               return (
                                 <tr key={s.id} className="hover:bg-slate-50/70">
+                                  <td className="px-3 py-3">
+                                    <input
+                                      type="checkbox"
+                                      aria-label={`Select ${s.full_name}`}
+                                      checked={selectedApplicantIds.includes(
+                                        s.id
+                                      )}
+                                      onChange={(e) => {
+                                        setSelectedApplicantIds((prev) =>
+                                          e.target.checked
+                                            ? [...prev, s.id]
+                                            : prev.filter((id) => id !== s.id)
+                                        );
+                                      }}
+                                      className="rounded border-slate-300"
+                                    />
+                                  </td>
                                   <td className="px-3 py-3 text-slate-500">
                                     {idx + 1}
                                   </td>
@@ -1066,11 +1252,41 @@ export function AdminDashboardClient({
                                         s.twelfth_score_type
                                       )}
                                     </div>
+                                    {(s.graduation_degree ||
+                                      s.graduation_score !== null) && (
+                                      <div className="text-blue-700">
+                                        Grad
+                                        {s.graduation_degree
+                                          ? ` (${s.graduation_degree})`
+                                          : ""}
+                                        :{" "}
+                                        {formatBoardScore(
+                                          s.graduation_score,
+                                          s.graduation_score_type
+                                        )}
+                                      </div>
+                                    )}
                                   </td>
-                                  <td className="px-3 py-3 max-w-[200px] text-slate-700">
-                                    {formatSemesterScores(
-                                      s.semester_scores,
-                                      s.score_type
+                                  <td className="px-3 py-3 max-w-[210px] text-slate-700">
+                                    <div>
+                                      {formatSemesterScores(
+                                        s.semester_scores,
+                                        s.score_type
+                                      )}
+                                    </div>
+                                    {s.has_backlog && (
+                                      <div className="mt-1 text-[11px] font-semibold text-rose-700">
+                                        Backlog:{" "}
+                                        {Array.isArray(s.backlogs) &&
+                                        s.backlogs.length > 0
+                                          ? s.backlogs
+                                              .map(
+                                                (b) =>
+                                                  `S${b.semester} (${b.subject})`
+                                              )
+                                              .join(", ")
+                                          : "Yes"}
+                                      </div>
                                     )}
                                   </td>
                                   <td className="px-3 py-3 max-w-[200px] text-slate-600">
@@ -1185,203 +1401,6 @@ export function AdminDashboardClient({
               canEditSelections={true}
               onPlacementsChange={setPlacements}
             />
-          </div>
-        )}
-
-        {/* Legacy modal anchor preserved below */}
-        {false && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">
-                  Registered Students Directory
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Search academic profiles, semester scores, achievements, and
-                  download student CVs.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                  <input
-                    type="text"
-                    value={studentQuery}
-                    onChange={(e) => setStudentQuery(e.target.value)}
-                    placeholder="Search name, email, branch..."
-                    className="rounded-xl border border-slate-300 pl-9 pr-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
-                  />
-                </div>
-
-                <select
-                  value={courseFilter}
-                  onChange={(e) => setCourseFilter(e.target.value)}
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700"
-                >
-                  <option value="ALL">All Courses</option>
-                  {COURSES.map((c) => (
-                    <option key={c.name} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-
-                <select
-                  value={yearFilter}
-                  onChange={(e) => setYearFilter(e.target.value)}
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700"
-                >
-                  <option value="ALL">All Years</option>
-                  {[1, 2, 3, 4].map((yr) => (
-                    <option key={yr} value={String(yr)}>
-                      Year {yr}
-                    </option>
-                  ))}
-                </select>
-
-                <select
-                  value={completionFilter}
-                  onChange={(e) =>
-                    setCompletionFilter(
-                      e.target.value as "ALL" | "COMPLETED" | "INCOMPLETE"
-                    )
-                  }
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700"
-                >
-                  <option value="ALL">All Statuses</option>
-                  <option value="COMPLETED">Profile Complete</option>
-                  <option value="INCOMPLETE">Incomplete</option>
-                </select>
-              </div>
-            </div>
-
-            {filteredStudents.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">
-                No matching students found.
-              </div>
-            ) : (
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-700">
-                    <tr>
-                      <th className="px-3 py-2.5 font-semibold">#</th>
-                      <th className="px-3 py-2.5 font-semibold">Student</th>
-                      <th className="px-3 py-2.5 font-semibold">
-                        Course &amp; Branch
-                      </th>
-                      <th className="px-3 py-2.5 font-semibold">Year / Sem</th>
-                      <th className="px-3 py-2.5 font-semibold">
-                        10th / 12th / Grad
-                      </th>
-                      <th className="px-3 py-2.5 font-semibold">
-                        Past Sem Scores
-                      </th>
-                      <th className="px-3 py-2.5 font-semibold">
-                        Special Achievements / Internships / Projects
-                      </th>
-                      <th className="px-3 py-2.5 font-semibold">Status &amp; CV</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
-                    {filteredStudents.map((s, idx) => (
-                      <tr key={s.id} className="hover:bg-slate-50/70">
-                        <td className="px-3 py-3 text-slate-500">{idx + 1}</td>
-                        <td className="px-3 py-3">
-                          <div className="font-semibold text-slate-900">
-                            {s.full_name || "Unnamed"}
-                          </div>
-                          <div className="text-slate-500">{s.email}</div>
-                        </td>
-                        <td className="px-3 py-3">
-                          {s.course} ({s.branch || "—"})
-                        </td>
-                        <td className="px-3 py-3 whitespace-nowrap">
-                          Yr {s.current_year} / Sem {s.current_semester}
-                        </td>
-                        <td className="px-3 py-3 whitespace-nowrap">
-                          <div>
-                            10th:{" "}
-                            {formatBoardScore(
-                              s.tenth_percentage,
-                              s.tenth_score_type
-                            )}
-                          </div>
-                          <div>
-                            12th:{" "}
-                            {formatBoardScore(
-                              s.twelfth_percentage,
-                              s.twelfth_score_type
-                            )}
-                          </div>
-                          {(s.graduation_degree ||
-                            s.graduation_score !== null) && (
-                            <div className="text-slate-500">
-                              Grad{s.graduation_degree ? ` (${s.graduation_degree})` : ""}:{" "}
-                              {formatBoardScore(
-                                s.graduation_score,
-                                s.graduation_score_type
-                              )}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-3 py-3 max-w-[210px] text-slate-700">
-                          {formatSemesterScores(s.semester_scores, s.score_type)}
-                        </td>
-                        <td className="px-3 py-3 max-w-[220px] space-y-1 text-slate-600">
-                          <div>
-                            <span className="font-semibold text-slate-700">
-                              Achievements:
-                            </span>{" "}
-                            {s.achievements_till_12th?.trim() || "—"}
-                          </div>
-                          {s.internships?.trim() && (
-                            <div>
-                              <span className="font-semibold text-slate-700">
-                                Internships:
-                              </span>{" "}
-                              {s.internships.trim()}
-                            </div>
-                          )}
-                          {s.projects?.trim() && (
-                            <div>
-                              <span className="font-semibold text-slate-700">
-                                Projects:
-                              </span>{" "}
-                              {s.projects.trim()}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-3 py-3 whitespace-nowrap space-y-1">
-                          <div>
-                            <span
-                              className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                s.profile_completed
-                                  ? "bg-emerald-50 text-emerald-700"
-                                  : "bg-amber-50 text-amber-700"
-                              }`}
-                            >
-                              {s.profile_completed ? "Complete" : "Incomplete"}
-                            </span>
-                          </div>
-                          {s.resume_path && (
-                            <a
-                              href={`/api/resumes/${s.id}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 font-semibold text-[#2f228c] hover:underline"
-                            >
-                              <ExternalLink className="h-3 w-3" />
-                              Open CV
-                            </a>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
           </div>
         )}
       </main>
@@ -1742,6 +1761,33 @@ export function AdminDashboardClient({
                       className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
                     />
                   </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2 items-end pt-1">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                      Min Graduation % (Masters only)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max="100"
+                      value={minGraduation}
+                      onChange={(e) => setMinGraduation(e.target.value)}
+                      placeholder="e.g., 60 (optional)"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                    />
+                  </div>
+                  <label className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={noActiveBacklogs}
+                      onChange={(e) => setNoActiveBacklogs(e.target.checked)}
+                      className="rounded border-slate-300 text-[#2f228c]"
+                    />
+                    Zero Active Backlogs Required
+                  </label>
                 </div>
               </div>
 

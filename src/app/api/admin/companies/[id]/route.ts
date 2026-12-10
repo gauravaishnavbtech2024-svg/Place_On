@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { isAdminEmail } from "@/lib/auth";
+import { isAdminEmail, normalizeEmail } from "@/lib/auth";
+import { syncCompanyToPipelineDrive } from "@/lib/companyPipelineSync";
 import { parseCompanyPayload } from "@/lib/companyValidation";
 import {
   sendCompanyAnnouncementEmails,
@@ -48,6 +49,11 @@ export async function PATCH(
   }
 
   const typedCompany = company as Company;
+  const syncedDrive = await syncCompanyToPipelineDrive(
+    client,
+    typedCompany,
+    normalizeEmail(user.email)
+  );
   let emailResult: EmailDispatchResult | null = null;
 
   if (sendEmail) {
@@ -78,6 +84,7 @@ export async function PATCH(
 
   return NextResponse.json({
     company: typedCompany,
+    syncedDrive,
     emailResult,
   });
 }

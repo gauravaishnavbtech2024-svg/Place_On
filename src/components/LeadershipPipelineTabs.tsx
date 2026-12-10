@@ -116,7 +116,7 @@ export function LeadershipPipelineTabs({
       s.add(resolveMemberLabel(d.admin_email, d.team_member_name));
     }
     return Array.from(s).sort();
-  }, [drives, profileMap]);
+  }, [drives, resolveMemberLabel]);
 
   const driveJobTitles = useMemo(() => {
     const s = new Set<string>();
@@ -266,7 +266,7 @@ export function LeadershipPipelineTabs({
       s.add(resolveMemberLabel(r.admin_email, r.team_member_name));
     }
     return Array.from(s).sort();
-  }, [selections, profileMap]);
+  }, [selections, resolveMemberLabel]);
 
   const selCompanies = useMemo(() => {
     const s = new Set<string>();
@@ -454,7 +454,7 @@ export function LeadershipPipelineTabs({
       s.add(resolveMemberLabel(t.admin_email, t.team_member_name));
     }
     return Array.from(s).sort();
-  }, [targets, profileMap]);
+  }, [targets, resolveMemberLabel]);
 
   const targetWeeks = useMemo(() => {
     const s = new Set<string>();

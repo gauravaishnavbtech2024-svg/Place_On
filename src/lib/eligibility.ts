@@ -1,3 +1,4 @@
+import { MASTERS_COURSES } from "./constants";
 import type {
   BoardScoreType,
   Company,
@@ -116,6 +117,29 @@ export function checkStudentEligibility(
     } else if (normalizedCgpa < Number(company.min_sem_cgpa)) {
       reasons.push(
         `Requires min ${company.min_sem_cgpa} CGPA / ${(Number(company.min_sem_cgpa) * 10).toFixed(0)}% (yours: ${normalizedCgpa} eq. CGPA)`
+      );
+    }
+  }
+
+  if (company.no_active_backlogs && student.has_backlog) {
+    reasons.push("Requires zero active backlogs");
+  }
+
+  if (
+    company.min_graduation_percentage !== null &&
+    company.min_graduation_percentage !== undefined &&
+    MASTERS_COURSES.has(student.course)
+  ) {
+    if (student.graduation_score === null || student.graduation_score === undefined) {
+      reasons.push(
+        `Requires min ${company.min_graduation_percentage}% in Graduation (score needed)`
+      );
+    } else if (
+      (student.graduation_score_type ?? "PERCENTAGE") === "PERCENTAGE" &&
+      Number(student.graduation_score) < Number(company.min_graduation_percentage)
+    ) {
+      reasons.push(
+        `Requires min ${company.min_graduation_percentage}% in Graduation (yours: ${student.graduation_score}%)`
       );
     }
   }

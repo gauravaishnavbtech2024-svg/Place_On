@@ -25,10 +25,12 @@ alter table public.students drop constraint if exists students_graduation_score_
 alter table public.students add constraint students_graduation_score_type_check
   check (graduation_score_type in ('PERCENTAGE', 'CGPA_10', 'CGPA_9_5'));
 
--- 2. Companies table enhancements (6 Drive Statuses + Special Attachments)
+-- 2. Companies table enhancements (6 Drive Statuses + Special Attachments + Eligibility)
 alter table public.companies
   add column if not exists drive_status text not null default 'Registration Open',
-  add column if not exists special_attachments jsonb not null default '[]'::jsonb;
+  add column if not exists special_attachments jsonb not null default '[]'::jsonb,
+  add column if not exists no_active_backlogs boolean not null default false,
+  add column if not exists min_graduation_percentage numeric(5,2);
 
 alter table public.companies drop constraint if exists companies_drive_status_check;
 alter table public.companies add constraint companies_drive_status_check

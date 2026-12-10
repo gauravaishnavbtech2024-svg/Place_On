@@ -36,6 +36,9 @@ export async function POST(request: Request) {
       eligibility: String(item.eligibility ?? "").trim(),
       company_package: formatPackageLpa(String(item.company_package ?? "")),
       drive_date: item.drive_date ? String(item.drive_date).slice(0, 10) : null,
+      drive_status: VALID_STATUSES.has(String(item.drive_status ?? ""))
+        ? String(item.drive_status)
+        : "Registration Open",
       remarks: String(item.remarks ?? "").trim(),
     }));
 

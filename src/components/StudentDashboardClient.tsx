@@ -153,6 +153,8 @@ export function StudentDashboardClient({
   );
   const [confirmApplyCompany, setConfirmApplyCompany] =
     useState<Company | null>(null);
+  const [confirmWithdrawCompany, setConfirmWithdrawCompany] =
+    useState<Company | null>(null);
   const [pendingDocsByCompany, setPendingDocsByCompany] = useState<
     Record<string, Record<string, StudentSpecialDocument>>
   >({});
@@ -446,6 +448,29 @@ export function StudentDashboardClient({
       }
     } catch {
       setDriveError("Network error while saving your response.");
+    } finally {
+      setRespondingId(null);
+    }
+  }
+
+  async function handleWithdraw(companyId: string) {
+    setRespondingId(companyId);
+    setDriveError(null);
+    setModalDocNotice(null);
+
+    try {
+      const res = await fetch(
+        `/api/student/responses?company_id=${encodeURIComponent(companyId)}`,
+        { method: "DELETE" }
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        setDriveError(json.error || "Failed to withdraw application.");
+      } else {
+        setResponses((prev) => prev.filter((r) => r.company_id !== companyId));
+      }
+    } catch {
+      setDriveError("Network error while withdrawing application.");
     } finally {
       setRespondingId(null);
     }
@@ -793,6 +818,17 @@ export function StudentDashboardClient({
                               Min Sem: {company.min_sem_cgpa} CGPA
                             </span>
                           )}
+                          {company.no_active_backlogs && (
+                            <span className="rounded-md bg-rose-50 px-2 py-1 text-[11px] font-medium text-rose-700">
+                              No Active Backlogs
+                            </span>
+                          )}
+                          {company.min_graduation_percentage !== null &&
+                            company.min_graduation_percentage !== undefined && (
+                              <span className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-700">
+                                Min Grad: {company.min_graduation_percentage}%
+                              </span>
+                            )}
                         </div>
 
                         {/* Eligibility Feedback */}
@@ -817,9 +853,18 @@ export function StudentDashboardClient({
                           <span className="text-xs font-medium text-slate-500">
                             {Array.isArray(company.special_attachments) &&
                               company.special_attachments.length > 0 && (
-                                <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 mr-2">
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold mr-2 ${
+                                    getMissingRequiredDocs(company).length === 0
+                                      ? "bg-emerald-50 text-emerald-700"
+                                      : "bg-amber-50 text-amber-800"
+                                  }`}
+                                >
                                   <Paperclip className="h-3 w-3" />
-                                  {company.special_attachments.length} Special Attachment(s)
+                                  {company.special_attachments.length} Special Doc(s)
+                                  {getMissingRequiredDocs(company).length === 0
+                                    ? " ✓"
+                                    : " Required"}
                                 </span>
                               )}
                             <span className="text-[#2f228c] font-semibold">
@@ -1520,7 +1565,10 @@ export function StudentDashboardClient({
       {activeCompanyModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setActiveCompanyModal(null)}
+          onClick={() => {
+            setActiveCompanyModal(null);
+            setModalDocNotice(null);
+          }}
         >
           <div
             className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl space-y-5"
@@ -1549,7 +1597,10 @@ export function StudentDashboardClient({
               </div>
               <button
                 type="button"
-                onClick={() => setActiveCompanyModal(null)}
+                onClick={() => {
+                  setActiveCompanyModal(null);
+                  setModalDocNotice(null);
+                }}
                 className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
               >
                 <X className="h-5 w-5" />
@@ -1596,6 +1647,13 @@ export function StudentDashboardClient({
                     : ""}
                   {activeCompanyModal.min_sem_cgpa !== null
                     ? ` | Min Sem CGPA: ${activeCompanyModal.min_sem_cgpa}`
+                    : ""}
+                  {activeCompanyModal.no_active_backlogs
+                    ? " | No Active Backlogs"
+                    : ""}
+                  {activeCompanyModal.min_graduation_percentage !== null &&
+                  activeCompanyModal.min_graduation_percentage !== undefined
+                    ? ` | Min Grad: ${activeCompanyModal.min_graduation_percentage}%`
                     : ""}
                 </span>
               </div>
@@ -1768,21 +1826,79 @@ export function StudentDashboardClient({
                 );
                 const applied =
                   responseByCompany.get(activeCompanyModal.id) === "interested";
+                const hasPlacementLock = placements.some(
+                  (p) =>
+                    p.company_name.toLowerCase() ===
+                    activeCompanyModal.name.toLowerCase()
+                );
                 return (
-                  <button
-                    type="button"
-                    disabled={applied || !isOpen || !elig.eligible}
-                    onClick={() => handleApplyTrigger(activeCompanyModal)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed ${
-                      applied
-                        ? "bg-emerald-600 text-white"
-                        : "bg-[#2f228c] text-white hover:bg-[#23186d] disabled:opacity-50"
-                    }`}
-                  >
-                    {applied ? "Applied" : "Apply Now"}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {applied && isOpen && !hasPlacementLock && (
+                      <button
+                        type="button"
+                        disabled={respondingId === activeCompanyModal.id}
+                        onClick={() =>
+                          setConfirmWithdrawCompany(activeCompanyModal)
+                        }
+                        className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer disabled:opacity-50"
+                      >
+                        Withdraw
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={applied || !isOpen || !elig.eligible}
+                      onClick={() => handleApplyTrigger(activeCompanyModal)}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed ${
+                        applied
+                          ? "bg-emerald-600 text-white"
+                          : "bg-[#2f228c] text-white hover:bg-[#23186d] disabled:opacity-50"
+                      }`}
+                    >
+                      {applied ? "Applied" : "Apply Now"}
+                    </button>
+                  </div>
                 );
               })()}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Withdraw Confirmation Modal */}
+      {confirmWithdrawCompany && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl space-y-4">
+            <h3 className="text-base font-bold text-slate-900">
+              Withdraw Application
+            </h3>
+            <p className="text-sm text-slate-600">
+              Are you sure you want to withdraw your application from{" "}
+              <span className="font-semibold text-slate-900">
+                {confirmWithdrawCompany.name}
+              </span>
+              ?
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmWithdrawCompany(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Keep Application
+              </button>
+              <button
+                type="button"
+                disabled={respondingId === confirmWithdrawCompany.id}
+                onClick={async () => {
+                  const target = confirmWithdrawCompany;
+                  setConfirmWithdrawCompany(null);
+                  await handleWithdraw(target.id);
+                }}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"
+              >
+                Yes, Withdraw
+              </button>
             </div>
           </div>
         </div>

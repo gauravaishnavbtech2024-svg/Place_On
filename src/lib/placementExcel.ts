@@ -1,8 +1,13 @@
 import * as XLSX from "xlsx";
+import { formatBoardScore, formatSemesterScores } from "./eligibility";
 import type {
+  Company,
+  CompanyResponse,
   DriveCategory,
   PlacementDrive,
   PlacementSelection,
+  StudentPlacement,
+  StudentProfile,
   WeeklyTarget,
   WeeklyTargetStatus,
 } from "./types";
@@ -397,5 +402,69 @@ export function exportPlacementWorkbook(params: {
     wb,
     params.filename ||
       `Campus_Placement_Pipeline_Targets_and_Achievements_${new Date().toISOString().slice(0, 10)}.xlsx`
+  );
+}
+
+export function exportAppliedStudentsExcel(params: {
+  company: Company;
+  students: StudentProfile[];
+  responseByStudentId?: Map<string, CompanyResponse>;
+  placements?: StudentPlacement[];
+  appOrigin?: string;
+}) {
+  const origin = params.appOrigin || "";
+  const rows = params.students.map((s, idx) => {
+    const docs = params.responseByStudentId?.get(s.id)?.special_documents ?? [];
+    const placement = params.placements?.find(
+      (p) =>
+        p.student_email.toLowerCase() === s.email.toLowerCase() &&
+        p.company_name.toLowerCase() === params.company.name.toLowerCase()
+    );
+    return {
+      "S.No.": idx + 1,
+      Name: s.full_name || "N/A",
+      Email: s.email,
+      Course: s.course,
+      Branch: s.branch || "",
+      "Year / Sem": `Yr ${s.current_year} / Sem ${s.current_semester}`,
+      "10th": formatBoardScore(s.tenth_percentage, s.tenth_score_type),
+      "12th": formatBoardScore(s.twelfth_percentage, s.twelfth_score_type),
+      Graduation:
+        s.graduation_score !== null && s.graduation_score !== undefined
+          ? `${s.graduation_degree ? `${s.graduation_degree} — ` : ""}${formatBoardScore(
+              s.graduation_score,
+              s.graduation_score_type
+            )}`
+          : "—",
+      "Past Sem Scores": formatSemesterScores(s.semester_scores, s.score_type),
+      Backlogs: s.has_backlog
+        ? Array.isArray(s.backlogs) && s.backlogs.length > 0
+          ? s.backlogs.map((b) => `Sem ${b.semester}: ${b.subject}`).join("; ")
+          : "Yes"
+        : "No",
+      "Special Achievements": s.achievements_till_12th?.trim() || "—",
+      Internships: s.internships?.trim() || "—",
+      Projects: s.projects?.trim() || "—",
+      "Special Documents":
+        docs.length > 0
+          ? docs.map((d) => `${d.label}: ${d.file_name}`).join("; ")
+          : "—",
+      "CV Link": s.resume_path ? `${origin}/api/resumes/${s.id}` : "Not Uploaded",
+      "Selection Status": placement?.status || "Applied",
+    };
+  });
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.json_to_sheet(
+    rows.length > 0 ? rows : [{ "S.No.": "", Name: "No applicants yet" }]
+  );
+  XLSX.utils.book_append_sheet(wb, ws, "Applied Students");
+
+  const safeName = params.company.name
+    .replace(/[^a-z0-9]+/gi, "_")
+    .replace(/^_|_$/g, "");
+  XLSX.writeFile(
+    wb,
+    `PlaceOn_${safeName || "Company"}_Applied_Students_${new Date().toISOString().slice(0, 10)}.xlsx`
   );
 }

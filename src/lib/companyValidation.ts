@@ -14,6 +14,8 @@ export interface ValidatedCompanyPayload {
   min_tenth_percentage: number | null;
   min_twelfth_percentage: number | null;
   min_sem_cgpa: number | null;
+  no_active_backlogs: boolean;
+  min_graduation_percentage: number | null;
 }
 
 export function resolveCompanyDriveStatus(company: {
@@ -96,6 +98,8 @@ export function parseCompanyPayload(
   const minTenth = parseOptionalNumber(body.min_tenth_percentage);
   const minTwelfth = parseOptionalNumber(body.min_twelfth_percentage);
   const minSemCgpa = parseOptionalNumber(body.min_sem_cgpa);
+  const noActiveBacklogs = body.no_active_backlogs === true;
+  const minGraduation = parseOptionalNumber(body.min_graduation_percentage);
 
   const rawStatus = String(body.drive_status ?? "").trim();
   const driveStatus: PlacementDriveStatus = (
@@ -148,6 +152,8 @@ export function parseCompanyPayload(
       min_tenth_percentage: minTenth,
       min_twelfth_percentage: minTwelfth,
       min_sem_cgpa: minSemCgpa,
+      no_active_backlogs: noActiveBacklogs,
+      min_graduation_percentage: minGraduation,
     },
   };
 }
