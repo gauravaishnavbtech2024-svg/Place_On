@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAdminEmail, isLeadershipEmail } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -17,8 +18,19 @@ export async function GET(
 
   const { path } = await context.params;
   const storagePath = decodeURIComponent((path ?? []).join("/"));
-  if (!storagePath) {
+  if (!storagePath || storagePath.includes("..")) {
     return NextResponse.json({ error: "Missing file path." }, { status: 400 });
+  }
+
+  // Student-uploaded documents live under student-docs/<studentId>/<companyId>/...
+  if (storagePath.startsWith("student-docs/")) {
+    const parts = storagePath.split("/");
+    const ownerStudentId = parts[1];
+    const isStaff =
+      (await isAdminEmail(user.email)) || (await isLeadershipEmail(user.email));
+    if (!isStaff && user.id !== ownerStudentId) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
   }
 
   const client = createAdminClient() ?? supabase;
@@ -33,7 +45,8 @@ export async function GET(
     );
   }
 
-  const filename = storagePath.replace(/^\d+-/, "");
+  const rawFilename = storagePath.split("/").pop() || "document";
+  const filename = rawFilename.replace(/^\d+-/, "");
   const arrayBuffer = await data.arrayBuffer();
   return new NextResponse(arrayBuffer, {
     headers: {

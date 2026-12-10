@@ -133,6 +133,14 @@ export function AdminDashboardClient({
     "ALL" | "COMPLETED" | "INCOMPLETE"
   >("ALL");
 
+  const responseByCompanyStudent = useMemo(() => {
+    const map = new Map<string, CompanyResponse>();
+    for (const r of responses) {
+      map.set(`${r.company_id}:${r.student_id}`, r);
+    }
+    return map;
+  }, [responses]);
+
   const studentById = useMemo(() => {
     const map = new Map<string, StudentProfile>();
     for (const s of students) {
@@ -288,6 +296,7 @@ export function AdminDashboardClient({
         label: "",
         type: "text",
         value: "",
+        requires_student_upload: true,
       },
     ]);
   }
@@ -897,17 +906,32 @@ export function AdminDashboardClient({
                         </p>
                         <div className="space-y-1.5 text-xs">
                           {selectedCompany.special_attachments.map((att) => (
-                            <div key={att.id} className="rounded-lg bg-white/80 p-2.5 border border-amber-100">
-                              <span className="font-semibold text-slate-900">
-                                {att.label || "Special Requirement"}:
-                              </span>{" "}
-                              <span className="text-slate-700">{att.value}</span>
+                            <div key={att.id} className="rounded-lg bg-white/80 p-2.5 border border-amber-100 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-semibold text-slate-900">
+                                  {att.label || "Special Requirement"}
+                                </span>
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                    att.requires_student_upload !== false
+                                      ? "bg-amber-100 text-amber-900"
+                                      : "bg-slate-100 text-slate-600"
+                                  }`}
+                                >
+                                  {att.requires_student_upload !== false
+                                    ? "Student Upload Required"
+                                    : "Reference Only"}
+                                </span>
+                              </div>
+                              {att.value && (
+                                <div className="text-slate-700">{att.value}</div>
+                              )}
                               {att.file_url && (
                                 <a
                                   href={att.file_url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="ml-2 inline-flex items-center gap-1 font-semibold text-[#2f228c] hover:underline"
+                                  className="inline-flex items-center gap-1 font-semibold text-[#2f228c] hover:underline"
                                 >
                                   <ExternalLink className="h-3 w-3" />
                                   {att.file_name || "View File"}
@@ -954,6 +978,9 @@ export function AdminDashboardClient({
                                 Special Achievements / Experience
                               </th>
                               <th className="px-3 py-2.5 font-semibold">CV</th>
+                              <th className="px-3 py-2.5 font-semibold">
+                                Special Docs
+                              </th>
                               <th className="px-3 py-2.5 font-semibold">
                                 Result (Notify Student)
                               </th>
@@ -1063,6 +1090,38 @@ export function AdminDashboardClient({
                                     ) : (
                                       <span className="text-slate-400">None</span>
                                     )}
+                                  </td>
+                                  <td className="px-3 py-3">
+                                    {(() => {
+                                      const docs =
+                                        responseByCompanyStudent.get(
+                                          `${selectedCompany.id}:${s.id}`
+                                        )?.special_documents ?? [];
+                                      if (docs.length === 0) {
+                                        return (
+                                          <span className="text-slate-400">—</span>
+                                        );
+                                      }
+                                      return (
+                                        <div className="space-y-1">
+                                          {docs.map((doc) => (
+                                            <a
+                                              key={`${doc.attachment_id}-${doc.file_url}`}
+                                              href={doc.file_url}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="flex items-center gap-1 font-semibold text-amber-800 hover:underline"
+                                              title={`${doc.label}: ${doc.file_name}`}
+                                            >
+                                              <Paperclip className="h-3 w-3 shrink-0" />
+                                              <span className="truncate max-w-[140px]">
+                                                {doc.label}: {doc.file_name}
+                                              </span>
+                                            </a>
+                                          ))}
+                                        </div>
+                                      );
+                                    })()}
                                   </td>
                                   <td className="px-3 py-3 whitespace-nowrap">
                                     <select
@@ -1503,10 +1562,10 @@ export function AdminDashboardClient({
                   <div>
                     <p className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
                       <Paperclip className="h-3.5 w-3.5 text-amber-600" />
-                      Special Attachments (Company Specific Details / Files)
+                      Special Document Requests &amp; Attachments
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      Add any special instructions, external form links, or upload JD/brochure files.
+                      Specify special documents the company is asking students to upload (or share a reference/template file).
                     </p>
                   </div>
                   <button
@@ -1581,9 +1640,27 @@ export function AdminDashboardClient({
                     />
                     {att.file_name && (
                       <p className="text-[11px] font-semibold text-emerald-700">
-                        Attached file: {att.file_name}
+                        Reference file attached: {att.file_name}
                       </p>
                     )}
+                    <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-slate-700 cursor-pointer pt-1">
+                      <input
+                        type="checkbox"
+                        checked={att.requires_student_upload !== false}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setSpecialAttachments((prev) =>
+                            prev.map((a, i) =>
+                              i === idx
+                                ? { ...a, requires_student_upload: checked }
+                                : a
+                            )
+                          );
+                        }}
+                        className="rounded border-slate-300 text-[#2f228c]"
+                      />
+                      Require students to upload this document before applying
+                    </label>
                   </div>
                 ))}
               </div>

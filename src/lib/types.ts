@@ -23,6 +23,15 @@ export interface SpecialAttachment {
   value: string;
   file_url?: string;
   file_name?: string;
+  requires_student_upload?: boolean;
+}
+
+export interface StudentSpecialDocument {
+  attachment_id: string;
+  label: string;
+  file_url: string;
+  file_name: string;
+  uploaded_at: string;
 }
 
 export interface SemesterScore {
@@ -85,6 +94,7 @@ export interface CompanyResponse {
   company_id: string;
   student_id: string;
   status: ResponseStatus;
+  special_documents?: StudentSpecialDocument[];
   updated_at: string;
 }
 

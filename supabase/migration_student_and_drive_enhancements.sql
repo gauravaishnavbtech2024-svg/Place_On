@@ -64,7 +64,11 @@ alter table public.placement_drives add constraint placement_drives_drive_status
     'Drive Cancelled'
   ));
 
--- 4. Private Storage Bucket for Placement Officer Special Attachments
+-- 3b. Company Responses special_documents (student uploads requested by company)
+alter table public.company_responses
+  add column if not exists special_documents jsonb not null default '[]'::jsonb;
+
+-- 4. Private Storage Bucket for Placement Officer & Student Special Attachments
 insert into storage.buckets (id, name, public)
 values ('company-attachments', 'company-attachments', false)
 on conflict (id) do nothing;
@@ -73,6 +77,15 @@ drop policy if exists "Admins can upload company attachments" on storage.objects
 create policy "Admins can upload company attachments"
 on storage.objects for insert to authenticated
 with check (bucket_id = 'company-attachments' and public.is_admin());
+
+drop policy if exists "Students can upload own student documents" on storage.objects;
+create policy "Students can upload own student documents"
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'company-attachments'
+  and (storage.foldername(name))[1] = 'student-docs'
+  and (storage.foldername(name))[2] = auth.uid()::text
+);
 
 drop policy if exists "Authenticated users can view company attachments" on storage.objects;
 create policy "Authenticated users can view company attachments"

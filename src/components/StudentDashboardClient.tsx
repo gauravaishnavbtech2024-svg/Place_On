@@ -53,6 +53,7 @@ import type {
   SemesterScore,
   StudentPlacement,
   StudentProfile,
+  StudentSpecialDocument,
 } from "@/lib/types";
 
 interface StudentDashboardClientProps {
@@ -152,6 +153,11 @@ export function StudentDashboardClient({
   );
   const [confirmApplyCompany, setConfirmApplyCompany] =
     useState<Company | null>(null);
+  const [pendingDocsByCompany, setPendingDocsByCompany] = useState<
+    Record<string, Record<string, StudentSpecialDocument>>
+  >({});
+  const [uploadingDocKey, setUploadingDocKey] = useState<string | null>(null);
+  const [modalDocNotice, setModalDocNotice] = useState<string | null>(null);
 
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploadingResume, setUploadingResume] = useState(false);
@@ -193,6 +199,97 @@ export function StudentDashboardClient({
     }
     return map;
   }, [responses]);
+
+  const uploadedDocsByCompany = useMemo(() => {
+    const map = new Map<string, Record<string, StudentSpecialDocument>>();
+    for (const r of responses) {
+      if (Array.isArray(r.special_documents) && r.special_documents.length > 0) {
+        const rec: Record<string, StudentSpecialDocument> = {};
+        for (const d of r.special_documents) {
+          if (d.attachment_id) rec[d.attachment_id] = d;
+        }
+        map.set(r.company_id, rec);
+      }
+    }
+    for (const [compId, docsRec] of Object.entries(pendingDocsByCompany)) {
+      map.set(compId, { ...(map.get(compId) ?? {}), ...docsRec });
+    }
+    return map;
+  }, [responses, pendingDocsByCompany]);
+
+  function getMissingRequiredDocs(company: Company) {
+    const required = Array.isArray(company.special_attachments)
+      ? company.special_attachments.filter(
+          (a) => a.requires_student_upload !== false
+        )
+      : [];
+    const uploaded = uploadedDocsByCompany.get(company.id) ?? {};
+    return required.filter((req) => !uploaded[req.id]);
+  }
+
+  function handleApplyTrigger(company: Company) {
+    const missing = getMissingRequiredDocs(company);
+    if (missing.length > 0) {
+      setActiveCompanyModal(company);
+      setModalDocNotice(
+        `Please upload the requested special document(s) before applying: ${missing
+          .map((m) => m.label || "Special Document")
+          .join(", ")}`
+      );
+      return;
+    }
+    setModalDocNotice(null);
+    setConfirmApplyCompany(company);
+  }
+
+  async function handleSpecialDocUpload(
+    companyId: string,
+    attachmentId: string,
+    label: string,
+    file: File | null
+  ) {
+    if (!file) return;
+    const key = `${companyId}:${attachmentId}`;
+    setUploadingDocKey(key);
+    setModalDocNotice(null);
+    setDriveError(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("company_id", companyId);
+      formData.append("attachment_id", attachmentId);
+      formData.append("label", label || "Special Document");
+
+      const res = await fetch("/api/student/attachments", {
+        method: "POST",
+        body: formData,
+      });
+      const json = await res.json();
+
+      if (!res.ok) {
+        setModalDocNotice(json.error || "Failed to upload special document.");
+      } else {
+        setPendingDocsByCompany((prev) => ({
+          ...prev,
+          [companyId]: {
+            ...(prev[companyId] ?? {}),
+            [attachmentId]: json.document,
+          },
+        }));
+        if (json.response) {
+          setResponses((prev) => {
+            const filtered = prev.filter((r) => r.company_id !== companyId);
+            return [...filtered, json.response];
+          });
+        }
+      }
+    } catch {
+      setModalDocNotice("Network error while uploading special document.");
+    } finally {
+      setUploadingDocKey(null);
+    }
+  }
 
   function handleCourseChange(nextCourse: string) {
     setCourse(nextCourse);
@@ -327,10 +424,15 @@ export function StudentDashboardClient({
     setDriveError(null);
 
     try {
+      const docsMap = uploadedDocsByCompany.get(companyId) ?? {};
       const res = await fetch("/api/student/responses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ company_id: companyId, status }),
+        body: JSON.stringify({
+          company_id: companyId,
+          status,
+          special_documents: Object.values(docsMap),
+        }),
       });
 
       const json = await res.json();
@@ -736,7 +838,7 @@ export function StudentDashboardClient({
                               }
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setConfirmApplyCompany(company);
+                                handleApplyTrigger(company);
                               }}
                               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer disabled:cursor-not-allowed ${
                                 isApplied
@@ -1512,38 +1614,135 @@ export function StudentDashboardClient({
 
             {Array.isArray(activeCompanyModal.special_attachments) &&
               activeCompanyModal.special_attachments.length > 0 && (
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-700">
                     <Paperclip className="h-3.5 w-3.5" />
-                    Special Attachments &amp; Company Requirements
+                    Special Documents &amp; Company Requirements
                   </h3>
-                  <div className="space-y-2">
-                    {activeCompanyModal.special_attachments.map((att) => (
-                      <div
-                        key={att.id}
-                        className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 text-xs"
-                      >
-                        <div className="font-bold text-slate-900">
-                          {att.label || "Special Requirement"}
+                  {modalDocNotice && (
+                    <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                      <span>{modalDocNotice}</span>
+                    </div>
+                  )}
+                  <div className="space-y-2.5">
+                    {activeCompanyModal.special_attachments.map((att) => {
+                      const requiresUpload =
+                        att.requires_student_upload !== false;
+                      const uploadedDoc =
+                        uploadedDocsByCompany.get(activeCompanyModal.id)?.[
+                          att.id
+                        ];
+                      const uploadKey = `${activeCompanyModal.id}:${att.id}`;
+                      const isModalDriveOpen =
+                        resolveCompanyDriveStatus(activeCompanyModal) ===
+                        "Registration Open";
+                      return (
+                        <div
+                          key={att.id}
+                          className="rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 text-xs space-y-2"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-bold text-slate-900">
+                              {att.label || "Special Document"}
+                            </span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                requiresUpload
+                                  ? uploadedDoc
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : "bg-amber-100 text-amber-900"
+                                  : "bg-slate-100 text-slate-600"
+                              }`}
+                            >
+                              {requiresUpload
+                                ? uploadedDoc
+                                  ? "Document Uploaded"
+                                  : "Upload Required from Student"
+                                : "Company Reference"}
+                            </span>
+                          </div>
+                          {att.value && (
+                            <p className="text-slate-700 whitespace-pre-line">
+                              {att.value}
+                            </p>
+                          )}
+                          {att.file_url && (
+                            <div>
+                              <a
+                                href={att.file_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-semibold text-[#2f228c] hover:underline"
+                              >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                                Reference File: {att.file_name || "Open File"}
+                              </a>
+                            </div>
+                          )}
+
+                          {requiresUpload && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200/80 bg-white px-3 py-2">
+                              <div className="min-w-0">
+                                {uploadedDoc ? (
+                                  <a
+                                    href={uploadedDoc.file_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 hover:underline"
+                                  >
+                                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="truncate max-w-[220px]">
+                                      {uploadedDoc.file_name}
+                                    </span>
+                                  </a>
+                                ) : (
+                                  <span className="text-slate-500">
+                                    Upload requested document (PDF, DOC, Image, ZIP up to 10 MB)
+                                  </span>
+                                )}
+                              </div>
+                              <label
+                                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                                  isModalDriveOpen
+                                    ? "border-[#2f228c]/30 bg-[#2f228c]/[0.06] text-[#2f228c] hover:bg-[#2f228c]/15 cursor-pointer"
+                                    : "border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed"
+                                }`}
+                              >
+                                {uploadingDocKey === uploadKey ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <Upload className="h-3 w-3" />
+                                )}
+                                <span>
+                                  {uploadedDoc
+                                    ? "Replace Document"
+                                    : "Upload Document"}
+                                </span>
+                                <input
+                                  type="file"
+                                  className="hidden"
+                                  disabled={
+                                    !isModalDriveOpen ||
+                                    uploadingDocKey === uploadKey
+                                  }
+                                  onChange={(e) => {
+                                    const f = e.target.files?.[0] ?? null;
+                                    void handleSpecialDocUpload(
+                                      activeCompanyModal.id,
+                                      att.id,
+                                      att.label || "Special Document",
+                                      f
+                                    );
+                                    e.target.value = "";
+                                  }}
+                                />
+                              </label>
+                            </div>
+                          )}
                         </div>
-                        {att.value && (
-                          <p className="mt-1 text-slate-700 whitespace-pre-line">
-                            {att.value}
-                          </p>
-                        )}
-                        {att.file_url && (
-                          <a
-                            href={att.file_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mt-2 inline-flex items-center gap-1 font-semibold text-[#2f228c] hover:underline"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" />
-                            {att.file_name || "Open Attachment"}
-                          </a>
-                        )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -1551,7 +1750,10 @@ export function StudentDashboardClient({
             <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
               <button
                 type="button"
-                onClick={() => setActiveCompanyModal(null)}
+                onClick={() => {
+                  setActiveCompanyModal(null);
+                  setModalDocNotice(null);
+                }}
                 className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Close
@@ -1570,7 +1772,7 @@ export function StudentDashboardClient({
                   <button
                     type="button"
                     disabled={applied || !isOpen || !elig.eligible}
-                    onClick={() => setConfirmApplyCompany(activeCompanyModal)}
+                    onClick={() => handleApplyTrigger(activeCompanyModal)}
                     className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed ${
                       applied
                         ? "bg-emerald-600 text-white"

@@ -14,6 +14,7 @@ import {
   Landmark,
   Mail,
   MapPin,
+  Paperclip,
   Search,
   Target,
   UserCheck,
@@ -103,6 +104,14 @@ export function LeadershipDashboardClient({
   >("ALL");
   const [studentSortBy, setStudentSortBy] =
     useState<StudentSortOption>("interest_desc");
+
+  const responseByCompanyStudent = useMemo(() => {
+    const map = new Map<string, CompanyResponse>();
+    for (const r of initialResponses) {
+      map.set(`${r.company_id}:${r.student_id}`, r);
+    }
+    return map;
+  }, [initialResponses]);
 
   const studentById = useMemo(() => {
     const map = new Map<string, StudentProfile>();
@@ -735,6 +744,40 @@ export function LeadershipDashboardClient({
                         .replace("[DRIVE_DATE_TBD]", "")}
                     </p>
 
+                    {Array.isArray(selectedCompany.special_attachments) &&
+                      selectedCompany.special_attachments.length > 0 && (
+                        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 space-y-2">
+                          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-amber-800">
+                            <Paperclip className="h-3.5 w-3.5" />
+                            Special Document Requests ({selectedCompany.special_attachments.length})
+                          </p>
+                          <div className="space-y-1.5 text-xs">
+                            {selectedCompany.special_attachments.map((att) => (
+                              <div
+                                key={att.id}
+                                className="rounded-lg border border-amber-100 bg-white/80 p-2.5"
+                              >
+                                <span className="font-semibold text-slate-900">
+                                  {att.label || "Special Requirement"}:
+                                </span>{" "}
+                                <span className="text-slate-700">{att.value}</span>
+                                {att.file_url && (
+                                  <a
+                                    href={att.file_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="ml-2 inline-flex items-center gap-1 font-semibold text-[#2f228c] hover:underline"
+                                  >
+                                    <ExternalLink className="h-3 w-3" />
+                                    {att.file_name || "View File"}
+                                  </a>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
                     <div>
                       <h3 className="mb-3 text-base font-bold text-[#18162b]">
                         Applied Students ({selectedInterestedStudents.length})
@@ -768,6 +811,9 @@ export function LeadershipDashboardClient({
                                 </th>
                                 <th className="px-3 py-2.5 font-semibold">
                                   CV
+                                </th>
+                                <th className="px-3 py-2.5 font-semibold">
+                                  Special Docs
                                 </th>
                               </tr>
                             </thead>
@@ -845,6 +891,40 @@ export function LeadershipDashboardClient({
                                           None
                                         </span>
                                       )}
+                                    </td>
+                                    <td className="px-3 py-3">
+                                      {(() => {
+                                        const docs =
+                                          responseByCompanyStudent.get(
+                                            `${selectedCompany.id}:${s.id}`
+                                          )?.special_documents ?? [];
+                                        if (docs.length === 0) {
+                                          return (
+                                            <span className="text-slate-400">
+                                              —
+                                            </span>
+                                          );
+                                        }
+                                        return (
+                                          <div className="space-y-1">
+                                            {docs.map((doc) => (
+                                              <a
+                                                key={`${doc.attachment_id}-${doc.file_url}`}
+                                                href={doc.file_url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="flex items-center gap-1 font-semibold text-amber-800 hover:underline"
+                                                title={`${doc.label}: ${doc.file_name}`}
+                                              >
+                                                <Paperclip className="h-3 w-3 shrink-0" />
+                                                <span className="truncate max-w-[140px]">
+                                                  {doc.label}: {doc.file_name}
+                                                </span>
+                                              </a>
+                                            ))}
+                                          </div>
+                                        );
+                                      })()}
                                     </td>
                                   </tr>
                                 );

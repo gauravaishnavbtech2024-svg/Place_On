@@ -117,6 +117,7 @@ export function parseCompanyPayload(
           value: String(item.value ?? "").trim(),
           file_url: item.file_url ? String(item.file_url).trim() : undefined,
           file_name: item.file_name ? String(item.file_name).trim() : undefined,
+          requires_student_upload: item.requires_student_upload !== false,
         }))
         .filter((a) => a.label || a.value || a.file_url)
     : [];
