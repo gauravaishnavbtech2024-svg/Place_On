@@ -105,11 +105,11 @@ export async function sendCompanyAnnouncementEmails(
         </div>
 
         <a href="${escapeHtml(portalUrl)}" style="display: inline-block; background: #2f228c; color: #fdfeff; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 20px; border-radius: 8px;">
-          Open PlaceOn &amp; Mark Interest
+          Open PlaceOn &amp; Apply
         </a>
 
         <p style="margin: 20px 0 0; font-size: 12px; color: #64748b;">
-          Please sign in with your @iujaipur.edu.in Google account and mark Interested or Not Interested before the deadline.
+          Please sign in with your @iujaipur.edu.in Google account and apply before the deadline.
         </p>
       </div>
     </div>

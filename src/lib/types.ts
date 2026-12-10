@@ -1,6 +1,29 @@
 import type { CourseName } from "./constants";
 
 export type ScoreType = "CGPA" | "PERCENTAGE";
+export type BoardScoreType = "PERCENTAGE" | "CGPA_10" | "CGPA_9_5";
+
+export type PlacementDriveStatus =
+  | "Registration Open"
+  | "Registration Closed"
+  | "Drive in Process"
+  | "Drive on Hold"
+  | "Drive Completed"
+  | "Drive Cancelled";
+
+export interface BacklogEntry {
+  semester: number;
+  subject: string;
+}
+
+export interface SpecialAttachment {
+  id: string;
+  label: string;
+  type: "text" | "link" | "file";
+  value: string;
+  file_url?: string;
+  file_name?: string;
+}
 
 export interface SemesterScore {
   semester: number;
@@ -18,8 +41,17 @@ export interface StudentProfile {
   score_type: ScoreType;
   semester_scores: SemesterScore[];
   tenth_percentage: number;
+  tenth_score_type?: BoardScoreType;
   twelfth_percentage: number;
+  twelfth_score_type?: BoardScoreType;
+  has_backlog?: boolean;
+  backlogs?: BacklogEntry[];
+  graduation_degree?: string;
+  graduation_score?: number | null;
+  graduation_score_type?: BoardScoreType;
   achievements_till_12th: string;
+  internships?: string;
+  projects?: string;
   resume_path: string | null;
   resume_filename: string | null;
   profile_completed: boolean;
@@ -35,6 +67,8 @@ export interface Company {
   location: string;
   description: string;
   deadline: string;
+  drive_status?: PlacementDriveStatus;
+  special_attachments?: SpecialAttachment[];
   allowed_courses: string[];
   min_tenth_percentage: number | null;
   min_twelfth_percentage: number | null;
@@ -80,6 +114,7 @@ export interface PlacementDrive {
   eligibility: string;
   company_package: string;
   drive_date: string | null;
+  drive_status?: PlacementDriveStatus;
   remarks: string;
   created_at: string;
   updated_at: string;

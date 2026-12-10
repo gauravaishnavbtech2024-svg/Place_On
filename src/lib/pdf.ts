@@ -1,7 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { formatDateTime } from "./dateFormat";
-import { formatSemesterScores } from "./eligibility";
+import { formatBoardScore, formatSemesterScores } from "./eligibility";
 import type { Company, StudentProfile } from "./types";
 
 export function downloadInterestedStudentsPdf(
@@ -29,7 +29,7 @@ export function downloadInterestedStudentsPdf(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
   doc.setTextColor(203, 213, 225);
-  doc.text("IU Jaipur Campus Placement Cell | Interested Students Report", 14, 19);
+  doc.text("IU Jaipur Campus Placement Cell | Applied Students Report", 14, 19);
 
   doc.setFontSize(9);
   doc.text(
@@ -38,7 +38,7 @@ export function downloadInterestedStudentsPdf(
     12,
     { align: "right" }
   );
-  doc.text(`Total Interested: ${students.length}`, 283, 19, { align: "right" });
+  doc.text(`Total Applied: ${students.length}`, 283, 19, { align: "right" });
 
   // Company Summary Block
   doc.setTextColor(15, 23, 42);
@@ -66,8 +66,8 @@ export function downloadInterestedStudentsPdf(
     student.email,
     `${student.course} (${student.branch || "General"})`,
     `Yr ${student.current_year} / Sem ${student.current_semester}`,
-    `${student.tenth_percentage}%`,
-    `${student.twelfth_percentage}%`,
+    formatBoardScore(student.tenth_percentage, student.tenth_score_type),
+    formatBoardScore(student.twelfth_percentage, student.twelfth_score_type),
     formatSemesterScores(student.semester_scores, student.score_type),
     student.achievements_till_12th?.trim() || "—",
     student.resume_path ? "Open CV" : "Not Uploaded",
@@ -82,10 +82,10 @@ export function downloadInterestedStudentsPdf(
         "Email",
         "Course & Branch",
         "Year / Sem",
-        "10th %",
-        "12th %",
+        "10th Score",
+        "12th Score",
         "Past Semester Scores",
-        "Achievements (till 12th)",
+        "Special Achievements",
         "Resume / CV",
       ],
     ],

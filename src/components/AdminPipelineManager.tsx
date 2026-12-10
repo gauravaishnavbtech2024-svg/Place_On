@@ -18,6 +18,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { PLACEMENT_DRIVE_STATUSES } from "@/lib/constants";
 import {
   exportPlacementWorkbook,
   parsePlacementWorkbook,
@@ -27,6 +28,7 @@ import type {
   Company,
   DriveCategory,
   PlacementDrive,
+  PlacementDriveStatus,
   PlacementSelection,
   WeeklyTarget,
   WeeklyTargetStatus,
@@ -95,7 +97,61 @@ export function AdminPipelineManager({
   const [dEligibility, setDEligibility] = useState("");
   const [dPackage, setDPackage] = useState("");
   const [dDate, setDDate] = useState("");
+  const [dDriveStatus, setDDriveStatus] =
+    useState<PlacementDriveStatus>("Registration Open");
   const [dRemarks, setDRemarks] = useState("");
+
+  const [drivesNameSort, setDrivesNameSort] = useState<"none" | "asc" | "desc">(
+    "none"
+  );
+  const [selectionsNameSort, setSelectionsNameSort] = useState<
+    "none" | "asc" | "desc"
+  >("none");
+  const [targetsNameSort, setTargetsNameSort] = useState<
+    "none" | "asc" | "desc"
+  >("none");
+
+  const sortedDrives = useMemo(() => {
+    const list = [...drives];
+    if (drivesNameSort === "asc") {
+      list.sort((a, b) =>
+        (a.team_member_name || "").localeCompare(b.team_member_name || "")
+      );
+    } else if (drivesNameSort === "desc") {
+      list.sort((a, b) =>
+        (b.team_member_name || "").localeCompare(a.team_member_name || "")
+      );
+    }
+    return list;
+  }, [drives, drivesNameSort]);
+
+  const sortedSelections = useMemo(() => {
+    const list = [...selections];
+    if (selectionsNameSort === "asc") {
+      list.sort((a, b) =>
+        (a.team_member_name || "").localeCompare(b.team_member_name || "")
+      );
+    } else if (selectionsNameSort === "desc") {
+      list.sort((a, b) =>
+        (b.team_member_name || "").localeCompare(a.team_member_name || "")
+      );
+    }
+    return list;
+  }, [selections, selectionsNameSort]);
+
+  const sortedTargets = useMemo(() => {
+    const list = [...targets];
+    if (targetsNameSort === "asc") {
+      list.sort((a, b) =>
+        (a.team_member_name || "").localeCompare(b.team_member_name || "")
+      );
+    } else if (targetsNameSort === "desc") {
+      list.sort((a, b) =>
+        (b.team_member_name || "").localeCompare(a.team_member_name || "")
+      );
+    }
+    return list;
+  }, [targets, targetsNameSort]);
 
   // --- Selection Form State ---
   const [editingSelId, setEditingSelId] = useState<string | null>(null);
@@ -301,6 +357,7 @@ export function AdminPipelineManager({
     setDEligibility("");
     setDPackage("");
     setDDate("");
+    setDDriveStatus("Registration Open");
     setDRemarks("");
   }
 
@@ -313,6 +370,7 @@ export function AdminPipelineManager({
     setDEligibility(d.eligibility);
     setDPackage(d.company_package);
     setDDate(d.drive_date ?? "");
+    setDDriveStatus(d.drive_status ?? "Registration Open");
     setDRemarks(d.remarks);
   }
 
@@ -334,6 +392,7 @@ export function AdminPipelineManager({
         eligibility: dEligibility.trim(),
         company_package: dPackage.trim(),
         drive_date: dDate || null,
+        drive_status: dDriveStatus,
         remarks: dRemarks.trim(),
       };
       const res = await fetch("/api/admin/drives", {
@@ -801,6 +860,19 @@ export function AdminPipelineManager({
                 onChange={(e) => setDDate(e.target.value)}
                 className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
               />
+              <select
+                value={dDriveStatus}
+                onChange={(e) =>
+                  setDDriveStatus(e.target.value as PlacementDriveStatus)
+                }
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              >
+                {PLACEMENT_DRIVE_STATUSES.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
               <input
                 type="text"
                 value={dRemarks}
@@ -826,22 +898,41 @@ export function AdminPipelineManager({
               <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
                 <tr>
                   <th className="px-3 py-3">S.No.</th>
-                  <th className="px-3 py-3">Placement Team Member</th>
+                  <th className="px-3 py-3">
+                    <div className="flex items-center gap-1.5">
+                      <span>Name</span>
+                      <select
+                        aria-label="Sort drives by name"
+                        value={drivesNameSort}
+                        onChange={(e) =>
+                          setDrivesNameSort(
+                            e.target.value as "none" | "asc" | "desc"
+                          )
+                        }
+                        className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold normal-case text-slate-700"
+                      >
+                        <option value="none">Default</option>
+                        <option value="asc">A → Z</option>
+                        <option value="desc">Z → A</option>
+                      </select>
+                    </div>
+                  </th>
                   <th className="px-3 py-3">Company Generated</th>
                   <th className="px-3 py-3">Technical / Non-tech</th>
                   <th className="px-3 py-3">Job Title</th>
                   <th className="px-3 py-3">Eligibility</th>
                   <th className="px-3 py-3">Company Package</th>
                   <th className="px-3 py-3">Date of Placement Drive</th>
+                  <th className="px-3 py-3">Drive Status</th>
                   <th className="px-3 py-3">Remarks</th>
                   <th className="px-3 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {drives.length === 0 ? (
+                {sortedDrives.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={10}
+                      colSpan={11}
                       className="px-4 py-8 text-center text-sm text-slate-500"
                     >
                       No pipeline drives added yet. Add one above, sync posted
@@ -849,7 +940,7 @@ export function AdminPipelineManager({
                     </td>
                   </tr>
                 ) : (
-                  drives.map((d, idx) => (
+                  sortedDrives.map((d, idx) => (
                     <tr key={d.id} className="hover:bg-slate-50/80">
                       <td className="px-3 py-2.5 text-slate-500">{idx + 1}</td>
                       <td className="px-3 py-2.5 font-medium text-slate-900">
@@ -874,6 +965,11 @@ export function AdminPipelineManager({
                       </td>
                       <td className="px-3 py-2.5 text-slate-700">
                         {d.drive_date || "TBD"}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                          {d.drive_status ?? "Registration Open"}
+                        </span>
                       </td>
                       <td className="px-3 py-2.5 text-slate-600">
                         {d.remarks || "—"}
@@ -999,7 +1095,25 @@ export function AdminPipelineManager({
               <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
                 <tr>
                   <th className="px-3 py-3">S.No.</th>
-                  <th className="px-3 py-3">Name</th>
+                  <th className="px-3 py-3">
+                    <div className="flex items-center gap-1.5">
+                      <span>Name</span>
+                      <select
+                        aria-label="Sort selections by name"
+                        value={selectionsNameSort}
+                        onChange={(e) =>
+                          setSelectionsNameSort(
+                            e.target.value as "none" | "asc" | "desc"
+                          )
+                        }
+                        className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold normal-case text-slate-700"
+                      >
+                        <option value="none">Default</option>
+                        <option value="asc">A → Z</option>
+                        <option value="desc">Z → A</option>
+                      </select>
+                    </div>
+                  </th>
                   <th className="px-3 py-3">Company</th>
                   <th className="px-3 py-3">Date</th>
                   <th className="px-3 py-3 text-right">Selections</th>
@@ -1008,7 +1122,7 @@ export function AdminPipelineManager({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {selections.length === 0 ? (
+                {sortedSelections.length === 0 ? (
                   <tr>
                     <td
                       colSpan={7}
@@ -1018,7 +1132,7 @@ export function AdminPipelineManager({
                     </td>
                   </tr>
                 ) : (
-                  selections.map((s, idx) => {
+                  sortedSelections.map((s, idx) => {
                     const courseBadges = [
                       { label: "Tech/Core", val: s.tech_core_selections },
                       { label: "BCA", val: s.bca_selections },
@@ -1204,7 +1318,25 @@ export function AdminPipelineManager({
               <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
                 <tr>
                   <th className="px-3 py-3">S.No.</th>
-                  <th className="px-3 py-3">Name</th>
+                  <th className="px-3 py-3">
+                    <div className="flex items-center gap-1.5">
+                      <span>Name</span>
+                      <select
+                        aria-label="Sort targets by name"
+                        value={targetsNameSort}
+                        onChange={(e) =>
+                          setTargetsNameSort(
+                            e.target.value as "none" | "asc" | "desc"
+                          )
+                        }
+                        className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold normal-case text-slate-700"
+                      >
+                        <option value="none">Default</option>
+                        <option value="asc">A → Z</option>
+                        <option value="desc">Z → A</option>
+                      </select>
+                    </div>
+                  </th>
                   <th className="px-3 py-3">Week</th>
                   <th className="px-3 py-3">Target</th>
                   <th className="px-3 py-3 text-right">Achieved</th>
@@ -1213,7 +1345,7 @@ export function AdminPipelineManager({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {targets.length === 0 ? (
+                {sortedTargets.length === 0 ? (
                   <tr>
                     <td
                       colSpan={7}
@@ -1223,7 +1355,7 @@ export function AdminPipelineManager({
                     </td>
                   </tr>
                 ) : (
-                  targets.map((t, idx) => (
+                  sortedTargets.map((t, idx) => (
                     <tr key={t.id} className="hover:bg-slate-50/80">
                       <td className="px-3 py-2.5 text-slate-500">{idx + 1}</td>
                       <td className="px-3 py-2.5 font-medium text-slate-900">

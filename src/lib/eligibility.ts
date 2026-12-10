@@ -1,4 +1,20 @@
-import type { Company, ScoreType, SemesterScore, StudentProfile } from "./types";
+import type {
+  BoardScoreType,
+  Company,
+  ScoreType,
+  SemesterScore,
+  StudentProfile,
+} from "./types";
+
+export function formatBoardScore(
+  value: number | null | undefined,
+  scoreType?: BoardScoreType | null
+): string {
+  if (value === null || value === undefined || value === 0) return "—";
+  if (scoreType === "CGPA_10") return `${value} CGPA (/10)`;
+  if (scoreType === "CGPA_9_5") return `${value} CGPA (/9.5)`;
+  return `${value}%`;
+}
 
 export function calculateAverageScore(
   scores: SemesterScore[],
@@ -70,6 +86,7 @@ export function checkStudentEligibility(
 
   if (
     company.min_tenth_percentage !== null &&
+    (student.tenth_score_type ?? "PERCENTAGE") === "PERCENTAGE" &&
     Number(student.tenth_percentage) < Number(company.min_tenth_percentage)
   ) {
     reasons.push(
@@ -79,6 +96,7 @@ export function checkStudentEligibility(
 
   if (
     company.min_twelfth_percentage !== null &&
+    (student.twelfth_score_type ?? "PERCENTAGE") === "PERCENTAGE" &&
     Number(student.twelfth_percentage) < Number(company.min_twelfth_percentage)
   ) {
     reasons.push(

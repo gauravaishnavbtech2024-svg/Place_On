@@ -36,6 +36,23 @@ export const BRANCH_SUGGESTIONS = [
   "General",
 ];
 
+export const MASTERS_COURSES = new Set<string>(["M.Tech", "MCA", "MBA"]);
+
+export const BOARD_SCORE_OPTIONS = [
+  { value: "PERCENTAGE", label: "Percentage (%)", max: 100 },
+  { value: "CGPA_10", label: "CGPA (out of 10)", max: 10 },
+  { value: "CGPA_9_5", label: "CGPA (out of 9.5)", max: 9.5 },
+] as const;
+
+export const PLACEMENT_DRIVE_STATUSES = [
+  "Registration Open",
+  "Registration Closed",
+  "Drive in Process",
+  "Drive on Hold",
+  "Drive Completed",
+  "Drive Cancelled",
+] as const;
+
 export function getCourseConfig(course: string): CourseConfig {
   return COURSES.find((c) => c.name === course) ?? COURSES[0];
 }

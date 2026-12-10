@@ -12,10 +12,12 @@ import {
   Loader2,
   Mail,
   MapPin,
+  Paperclip,
   Pencil,
   Plus,
   Search,
   Trash2,
+  Upload,
   Users,
   X,
 } from "lucide-react";
@@ -25,18 +27,23 @@ import { SignOutButton } from "./SignOutButton";
 import { CompanySortSelect } from "./CompanySortSelect";
 import { UnifiedStudentDirectory } from "./UnifiedStudentDirectory";
 import { sortCompanies, type CompanySortOption } from "@/lib/companySort";
-import { parseCompanyRoles } from "@/lib/companyValidation";
-import { COURSES } from "@/lib/constants";
+import {
+  parseCompanyRoles,
+  resolveCompanyDriveStatus,
+} from "@/lib/companyValidation";
+import { COURSES, PLACEMENT_DRIVE_STATUSES } from "@/lib/constants";
 import { formatDateOnly, formatDateTime } from "@/lib/dateFormat";
-import { formatSemesterScores } from "@/lib/eligibility";
+import { formatBoardScore, formatSemesterScores } from "@/lib/eligibility";
 import { downloadInterestedStudentsPdf } from "@/lib/pdf";
 import type {
   AdminProfile,
   Company,
   CompanyResponse,
   PlacementDrive,
+  PlacementDriveStatus,
   PlacementSelection,
   PreRegisteredStudent,
+  SpecialAttachment,
   StudentPlacement,
   StudentPlacementStatus,
   StudentProfile,
@@ -90,6 +97,7 @@ export function AdminDashboardClient({
   );
   const [companySortBy, setCompanySortBy] =
     useState<CompanySortOption>("posted_desc");
+  const [driveStatusFilter, setDriveStatusFilter] = useState<string>("ALL");
 
   // Post / Edit Company Modal State
   const [showPostModal, setShowPostModal] = useState(false);
@@ -99,6 +107,12 @@ export function AdminDashboardClient({
   const [packageCtc, setPackageCtc] = useState("");
   const [location, setLocation] = useState("");
   const [deadline, setDeadline] = useState("");
+  const [driveStatus, setDriveStatus] =
+    useState<PlacementDriveStatus>("Registration Open");
+  const [specialAttachments, setSpecialAttachments] = useState<
+    SpecialAttachment[]
+  >([]);
+  const [uploadingAttId, setUploadingAttId] = useState<string | null>(null);
   const [description, setDescription] = useState("");
   const [allowedCourses, setAllowedCourses] = useState<string[]>([]);
   const [minTenth, setMinTenth] = useState("");
@@ -153,10 +167,15 @@ export function AdminDashboardClient({
     [companies, selectedCompanyId]
   );
 
-  const sortedCompanies = useMemo(
-    () => sortCompanies(companies, companySortBy),
-    [companies, companySortBy]
-  );
+  const sortedCompanies = useMemo(() => {
+    const filtered =
+      driveStatusFilter === "ALL"
+        ? companies
+        : companies.filter(
+            (c) => resolveCompanyDriveStatus(c) === driveStatusFilter
+          );
+    return sortCompanies(filtered, companySortBy);
+  }, [companies, companySortBy, driveStatusFilter]);
 
   const selectedInterestedStudents = useMemo(() => {
     if (!selectedCompany) return [];
@@ -217,6 +236,8 @@ export function AdminDashboardClient({
     setPackageCtc("");
     setLocation("");
     setDeadline("");
+    setDriveStatus("Registration Open");
+    setSpecialAttachments([]);
     setDescription("");
     setAllowedCourses([]);
     setMinTenth("");
@@ -234,6 +255,12 @@ export function AdminDashboardClient({
     setPackageCtc(company.package_ctc);
     setLocation(company.location);
     setDeadline(toDateTimeLocalValue(company.deadline));
+    setDriveStatus(resolveCompanyDriveStatus(company));
+    setSpecialAttachments(
+      Array.isArray(company.special_attachments)
+        ? company.special_attachments
+        : []
+    );
     setDescription(company.description);
     setAllowedCourses(company.allowed_courses ?? []);
     setMinTenth(
@@ -251,6 +278,89 @@ export function AdminDashboardClient({
     );
     setSendEmail(false);
     setShowPostModal(true);
+  }
+
+  function addSpecialAttachment() {
+    setSpecialAttachments((prev) => [
+      ...prev,
+      {
+        id: `att-${Date.now()}-${prev.length}`,
+        label: "",
+        type: "text",
+        value: "",
+      },
+    ]);
+  }
+
+  async function handleAttachmentUpload(attId: string, file: File | null) {
+    if (!file) return;
+    setUploadingAttId(attId);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/admin/attachments", {
+        method: "POST",
+        body: fd,
+      });
+      const json = await res.json();
+      if (res.ok && json.file_url) {
+        setSpecialAttachments((prev) =>
+          prev.map((a) =>
+            a.id === attId
+              ? {
+                  ...a,
+                  type: "file",
+                  file_url: json.file_url,
+                  file_name: json.file_name,
+                  label: a.label || json.file_name,
+                }
+              : a
+          )
+        );
+      } else {
+        setBanner({
+          type: "error",
+          text: json.error || "Failed to upload attachment.",
+        });
+      }
+    } finally {
+      setUploadingAttId(null);
+    }
+  }
+
+  async function handleQuickDriveStatusChange(
+    company: Company,
+    nextStatus: PlacementDriveStatus
+  ) {
+    const res = await fetch(`/api/admin/companies/${company.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: company.name,
+        role: company.role,
+        package_ctc: company.package_ctc,
+        location: company.location,
+        deadline: company.deadline,
+        description: company.description,
+        drive_status: nextStatus,
+        special_attachments: company.special_attachments ?? [],
+        allowed_courses: company.allowed_courses ?? [],
+        min_tenth_percentage: company.min_tenth_percentage,
+        min_twelfth_percentage: company.min_twelfth_percentage,
+        min_sem_cgpa: company.min_sem_cgpa,
+        send_email: false,
+      }),
+    });
+    const json = await res.json();
+    if (res.ok && json.company) {
+      setCompanies((prev) =>
+        prev.map((c) => (c.id === company.id ? json.company : c))
+      );
+      setBanner({
+        type: "success",
+        text: `Updated "${company.name}" status to ${nextStatus}.`,
+      });
+    }
   }
 
   function updateRoleAt(index: number, value: string) {
@@ -290,6 +400,8 @@ export function AdminDashboardClient({
           location,
           deadline,
           description,
+          drive_status: driveStatus,
+          special_attachments: specialAttachments,
           allowed_courses: allowedCourses,
           min_tenth_percentage: minTenth || null,
           min_twelfth_percentage: minTwelfth || null,
@@ -376,13 +488,13 @@ export function AdminDashboardClient({
       {/* Header */}
       <AppHeader
         href="/admin"
-        subtitle="Admin Portal"
+        subtitle="Placement Officer Portal"
         maxWidthClass="max-w-7xl"
         rightContent={
           <>
             <div className="hidden lg:flex flex-col items-end">
               <span className="text-xs font-semibold text-[#d7201c]">
-                Placement Admin
+                Placement Officer
               </span>
               <span className="text-xs text-slate-500">{adminEmail}</span>
             </div>
@@ -468,7 +580,7 @@ export function AdminDashboardClient({
           <div className="rounded-2xl border border-slate-200 bg-[#fdfeff] p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Interested Applications
+                Applied Applications
               </span>
               <FileDown className="h-5 w-5 text-[#2f228c]" />
             </div>
@@ -493,7 +605,7 @@ export function AdminDashboardClient({
             }`}
           >
             <Building2 className="h-4 w-4" />
-            Companies &amp; Interested Lists
+            Companies &amp; Applied Lists
           </button>
 
           <button
@@ -544,23 +656,38 @@ export function AdminDashboardClient({
           <div className="grid gap-6 lg:grid-cols-12">
             {/* Left Sidebar: Company List */}
             <div className="lg:col-span-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-bold uppercase tracking-wider text-slate-600">
-                  Company Drives
-                </h2>
-                <div className="flex items-center gap-2">
-                  <CompanySortSelect
-                    value={companySortBy}
-                    onChange={setCompanySortBy}
-                  />
-                  <button
-                    type="button"
-                    onClick={openCreateModal}
-                    className="text-xs font-semibold text-[#2f228c] hover:underline cursor-pointer"
-                  >
-                    + Add New
-                  </button>
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-bold uppercase tracking-wider text-slate-600">
+                    Company Drives
+                  </h2>
+                  <div className="flex items-center gap-2">
+                    <CompanySortSelect
+                      value={companySortBy}
+                      onChange={setCompanySortBy}
+                    />
+                    <button
+                      type="button"
+                      onClick={openCreateModal}
+                      className="text-xs font-semibold text-[#2f228c] hover:underline cursor-pointer"
+                    >
+                      + Add New
+                    </button>
+                  </div>
                 </div>
+                <select
+                  aria-label="Filter by drive status"
+                  value={driveStatusFilter}
+                  onChange={(e) => setDriveStatusFilter(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+                >
+                  <option value="ALL">All Drive Statuses</option>
+                  {PLACEMENT_DRIVE_STATUSES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {sortedCompanies.length === 0 ? (
@@ -582,9 +709,7 @@ export function AdminDashboardClient({
                   {sortedCompanies.map((company) => {
                     const stats = countsByCompany.get(company.id);
                     const interestedCount = stats?.interested.length ?? 0;
-                    const notInterestedCount = stats?.notInterestedCount ?? 0;
-                    const isOpen =
-                      new Date(company.deadline).getTime() > Date.now();
+                    const cStatus = resolveCompanyDriveStatus(company);
                     const isSelected = selectedCompany?.id === company.id;
 
                     return (
@@ -616,20 +741,25 @@ export function AdminDashboardClient({
                           </div>
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                              isOpen
+                              cStatus === "Registration Open"
                                 ? "bg-emerald-100 text-emerald-700"
+                                : cStatus === "Drive in Process"
+                                ? "bg-blue-100 text-blue-700"
+                                : cStatus === "Drive on Hold"
+                                ? "bg-amber-100 text-amber-700"
+                                : cStatus === "Drive Cancelled"
+                                ? "bg-rose-100 text-rose-700"
                                 : "bg-slate-100 text-slate-600"
                             }`}
                           >
-                            {isOpen ? "Open" : "Closed"}
+                            {cStatus}
                           </span>
                         </div>
 
                         <div className="mt-3 flex items-center justify-between text-xs text-slate-600">
                           <span className="font-semibold text-emerald-700">
-                            {interestedCount} Interested
+                            {interestedCount} Applied
                           </span>
-                          <span>{notInterestedCount} Declined</span>
                           <span className="text-slate-400">
                             {company.package_ctc}
                           </span>
@@ -706,8 +836,26 @@ export function AdminDashboardClient({
                         className="inline-flex items-center gap-2 rounded-xl bg-[#2f228c] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#fdfeff] shadow-sm hover:bg-[#23186d] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Download className="h-4 w-4" />
-                        Download Interested List (PDF)
+                        Download Applied List (PDF)
                       </button>
+
+                      <select
+                        aria-label="Drive status"
+                        value={resolveCompanyDriveStatus(selectedCompany)}
+                        onChange={(e) =>
+                          void handleQuickDriveStatusChange(
+                            selectedCompany,
+                            e.target.value as PlacementDriveStatus
+                          )
+                        }
+                        className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
+                      >
+                        {PLACEMENT_DRIVE_STATUSES.map((st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        ))}
+                      </select>
 
                       <button
                         type="button"
@@ -735,21 +883,53 @@ export function AdminDashboardClient({
                   </div>
 
                   <p className="text-sm text-slate-600 whitespace-pre-line">
-                    {selectedCompany.description}
+                    {selectedCompany.description
+                      .replace("[DRIVE_DATE_TBD] | ", "")
+                      .replace("[DRIVE_DATE_TBD]", "")}
                   </p>
 
-                  {/* Interested Students Table */}
+                  {Array.isArray(selectedCompany.special_attachments) &&
+                    selectedCompany.special_attachments.length > 0 && (
+                      <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 space-y-2">
+                        <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-amber-800">
+                          <Paperclip className="h-3.5 w-3.5" />
+                          Special Attachments ({selectedCompany.special_attachments.length})
+                        </p>
+                        <div className="space-y-1.5 text-xs">
+                          {selectedCompany.special_attachments.map((att) => (
+                            <div key={att.id} className="rounded-lg bg-white/80 p-2.5 border border-amber-100">
+                              <span className="font-semibold text-slate-900">
+                                {att.label || "Special Requirement"}:
+                              </span>{" "}
+                              <span className="text-slate-700">{att.value}</span>
+                              {att.file_url && (
+                                <a
+                                  href={att.file_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="ml-2 inline-flex items-center gap-1 font-semibold text-[#2f228c] hover:underline"
+                                >
+                                  <ExternalLink className="h-3 w-3" />
+                                  {att.file_name || "View File"}
+                                </a>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                  {/* Applied Students Table */}
                   <div>
                     <div className="mb-3 flex items-center justify-between">
                       <h3 className="text-base font-bold text-slate-900">
-                        Interested Students ({selectedInterestedStudents.length}
-                        )
+                        Applied Students ({selectedInterestedStudents.length})
                       </h3>
                     </div>
 
                     {selectedInterestedStudents.length === 0 ? (
                       <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-8 text-center text-sm text-slate-500">
-                        No students have marked Interested for{" "}
+                        No students have applied for{" "}
                         {selectedCompany.name} yet.
                       </div>
                     ) : (
@@ -771,7 +951,7 @@ export function AdminDashboardClient({
                                 Past Sem Scores
                               </th>
                               <th className="px-3 py-2.5 font-semibold">
-                                Achievements (till 12th)
+                                Special Achievements / Experience
                               </th>
                               <th className="px-3 py-2.5 font-semibold">CV</th>
                               <th className="px-3 py-2.5 font-semibold">
@@ -845,8 +1025,20 @@ export function AdminDashboardClient({
                                     </div>
                                   </td>
                                   <td className="px-3 py-3 whitespace-nowrap">
-                                    <div>10th: {s.tenth_percentage}%</div>
-                                    <div>12th: {s.twelfth_percentage}%</div>
+                                    <div>
+                                      10th:{" "}
+                                      {formatBoardScore(
+                                        s.tenth_percentage,
+                                        s.tenth_score_type
+                                      )}
+                                    </div>
+                                    <div>
+                                      12th:{" "}
+                                      {formatBoardScore(
+                                        s.twelfth_percentage,
+                                        s.twelfth_score_type
+                                      )}
+                                    </div>
                                   </td>
                                   <td className="px-3 py-3 max-w-[200px] text-slate-700">
                                     {formatSemesterScores(
@@ -854,7 +1046,7 @@ export function AdminDashboardClient({
                                       s.score_type
                                     )}
                                   </td>
-                                  <td className="px-3 py-3 max-w-[180px] text-slate-600">
+                                  <td className="px-3 py-3 max-w-[200px] text-slate-600">
                                     {s.achievements_till_12th?.trim() || "—"}
                                   </td>
                                   <td className="px-3 py-3 whitespace-nowrap">
@@ -873,33 +1065,34 @@ export function AdminDashboardClient({
                                     )}
                                   </td>
                                   <td className="px-3 py-3 whitespace-nowrap">
-                                    <div className="flex items-center gap-1.5">
-                                      <button
-                                        type="button"
-                                        onClick={() => void markResult("Selected")}
-                                        className={`rounded-lg px-2 py-1 text-[11px] font-semibold cursor-pointer ${
-                                          currentPlacement?.status === "Selected"
-                                            ? "bg-emerald-600 text-white"
-                                            : "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                                        }`}
-                                      >
-                                        Selected
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          void markResult("Not Selected")
+                                    <select
+                                      aria-label="Selection result"
+                                      value={currentPlacement?.status ?? ""}
+                                      onChange={(e) => {
+                                        if (e.target.value) {
+                                          void markResult(
+                                            e.target
+                                              .value as StudentPlacementStatus
+                                          );
                                         }
-                                        className={`rounded-lg px-2 py-1 text-[11px] font-semibold cursor-pointer ${
-                                          currentPlacement?.status ===
-                                          "Not Selected"
-                                            ? "bg-rose-600 text-white"
-                                            : "border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                                        }`}
-                                      >
-                                        Not Selected
-                                      </button>
-                                    </div>
+                                      }}
+                                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                                        currentPlacement?.status === "Not Selected"
+                                          ? "border-rose-300 bg-rose-50 text-rose-700"
+                                          : currentPlacement?.status === "Shortlisted"
+                                          ? "border-amber-300 bg-amber-50 text-amber-800"
+                                          : currentPlacement?.status === "Selected" ||
+                                            currentPlacement?.status === "Offer Accepted"
+                                          ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                                          : "border-slate-300 bg-white text-slate-700"
+                                      }`}
+                                    >
+                                      <option value="">Mark Result...</option>
+                                      <option value="Selected">Selected</option>
+                                      <option value="Not Selected">Not Selected</option>
+                                      <option value="Shortlisted">Shortlisted</option>
+                                      <option value="Offer Accepted">Offer Accepted</option>
+                                    </select>
                                   </td>
                                 </tr>
                               );
@@ -1019,12 +1212,14 @@ export function AdminDashboardClient({
                         Course &amp; Branch
                       </th>
                       <th className="px-3 py-2.5 font-semibold">Year / Sem</th>
-                      <th className="px-3 py-2.5 font-semibold">10th / 12th</th>
+                      <th className="px-3 py-2.5 font-semibold">
+                        10th / 12th / Grad
+                      </th>
                       <th className="px-3 py-2.5 font-semibold">
                         Past Sem Scores
                       </th>
                       <th className="px-3 py-2.5 font-semibold">
-                        Achievements (till 12th)
+                        Special Achievements / Internships / Projects
                       </th>
                       <th className="px-3 py-2.5 font-semibold">Status &amp; CV</th>
                     </tr>
@@ -1046,14 +1241,57 @@ export function AdminDashboardClient({
                           Yr {s.current_year} / Sem {s.current_semester}
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap">
-                          <div>10th: {s.tenth_percentage}%</div>
-                          <div>12th: {s.twelfth_percentage}%</div>
+                          <div>
+                            10th:{" "}
+                            {formatBoardScore(
+                              s.tenth_percentage,
+                              s.tenth_score_type
+                            )}
+                          </div>
+                          <div>
+                            12th:{" "}
+                            {formatBoardScore(
+                              s.twelfth_percentage,
+                              s.twelfth_score_type
+                            )}
+                          </div>
+                          {(s.graduation_degree ||
+                            s.graduation_score !== null) && (
+                            <div className="text-slate-500">
+                              Grad{s.graduation_degree ? ` (${s.graduation_degree})` : ""}:{" "}
+                              {formatBoardScore(
+                                s.graduation_score,
+                                s.graduation_score_type
+                              )}
+                            </div>
+                          )}
                         </td>
                         <td className="px-3 py-3 max-w-[210px] text-slate-700">
                           {formatSemesterScores(s.semester_scores, s.score_type)}
                         </td>
-                        <td className="px-3 py-3 max-w-[190px] text-slate-600">
-                          {s.achievements_till_12th?.trim() || "—"}
+                        <td className="px-3 py-3 max-w-[220px] space-y-1 text-slate-600">
+                          <div>
+                            <span className="font-semibold text-slate-700">
+                              Achievements:
+                            </span>{" "}
+                            {s.achievements_till_12th?.trim() || "—"}
+                          </div>
+                          {s.internships?.trim() && (
+                            <div>
+                              <span className="font-semibold text-slate-700">
+                                Internships:
+                              </span>{" "}
+                              {s.internships.trim()}
+                            </div>
+                          )}
+                          {s.projects?.trim() && (
+                            <div>
+                              <span className="font-semibold text-slate-700">
+                                Projects:
+                              </span>{" "}
+                              {s.projects.trim()}
+                            </div>
+                          )}
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap space-y-1">
                           <div>
@@ -1102,7 +1340,7 @@ export function AdminDashboardClient({
                 </h2>
                 <p className="text-xs text-slate-500">
                   {editingCompany
-                    ? "Updates take effect immediately on Student and Admin dashboards."
+                    ? "Updates take effect immediately on Student and Placement Officer dashboards."
                     : "Published immediately to Student dashboards & emailed to registered students."}
                 </p>
               </div>
@@ -1224,6 +1462,25 @@ export function AdminDashboardClient({
                     className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
                   />
                 </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Placement Drive Status
+                  </label>
+                  <select
+                    value={driveStatus}
+                    onChange={(e) =>
+                      setDriveStatus(e.target.value as PlacementDriveStatus)
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-900"
+                  >
+                    {PLACEMENT_DRIVE_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div>
@@ -1238,6 +1495,97 @@ export function AdminDashboardClient({
                   placeholder="Key responsibilities, interview rounds, bond details, or skills required..."
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
                 />
+              </div>
+
+              {/* + Special Attachment */}
+              <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                      <Paperclip className="h-3.5 w-3.5 text-amber-600" />
+                      Special Attachments (Company Specific Details / Files)
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Add any special instructions, external form links, or upload JD/brochure files.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={addSpecialAttachment}
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Special Attachment
+                  </button>
+                </div>
+
+                {specialAttachments.map((att, idx) => (
+                  <div
+                    key={att.id}
+                    className="rounded-xl border border-amber-200 bg-white p-3 space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={att.label}
+                        onChange={(e) => {
+                          const label = e.target.value;
+                          setSpecialAttachments((prev) =>
+                            prev.map((a, i) => (i === idx ? { ...a, label } : a))
+                          );
+                        }}
+                        placeholder="Title (e.g. Coding Test Link / Bond Details / JD PDF)"
+                        className="min-w-[200px] flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+                      />
+                      <label className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
+                        {uploadingAttId === att.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="h-3.5 w-3.5" />
+                        )}
+                        <span>{att.file_name ? "Replace File" : "Attach File"}</span>
+                        <input
+                          type="file"
+                          className="hidden"
+                          disabled={uploadingAttId === att.id}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0] ?? null;
+                            void handleAttachmentUpload(att.id, f);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSpecialAttachments((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          )
+                        }
+                        className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={att.value}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setSpecialAttachments((prev) =>
+                          prev.map((a, i) => (i === idx ? { ...a, value } : a))
+                        );
+                      }}
+                      placeholder="Write what the company is specially asking for (details, links, instructions)..."
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+                    />
+                    {att.file_name && (
+                      <p className="text-[11px] font-semibold text-emerald-700">
+                        Attached file: {att.file_name}
+                      </p>
+                    )}
+                  </div>
+                ))}
               </div>
 
               {/* Optional Eligibility Criteria */}

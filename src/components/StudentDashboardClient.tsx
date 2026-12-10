@@ -13,25 +13,38 @@ import {
   GraduationCap,
   Loader2,
   MapPin,
+  Paperclip,
+  Plus,
   Sparkles,
-  ThumbsDown,
-  ThumbsUp,
+  Trash2,
   Upload,
   UserCheck,
+  X,
   XCircle,
 } from "lucide-react";
 import { AppHeader } from "./AppHeader";
 import { SignOutButton } from "./SignOutButton";
 import { CompanySortSelect } from "./CompanySortSelect";
 import { sortCompanies, type CompanySortOption } from "@/lib/companySort";
-import { parseCompanyRoles } from "@/lib/companyValidation";
-import { BRANCH_SUGGESTIONS, COURSES, getCourseConfig } from "@/lib/constants";
+import {
+  parseCompanyRoles,
+  resolveCompanyDriveStatus,
+} from "@/lib/companyValidation";
+import {
+  BOARD_SCORE_OPTIONS,
+  BRANCH_SUGGESTIONS,
+  COURSES,
+  getCourseConfig,
+  MASTERS_COURSES,
+} from "@/lib/constants";
 import { formatDateOnly, formatDateTime } from "@/lib/dateFormat";
 import {
   calculateAverageScore,
   checkStudentEligibility,
 } from "@/lib/eligibility";
 import type {
+  BacklogEntry,
+  BoardScoreType,
   Company,
   CompanyResponse,
   PreRegisteredStudent,
@@ -95,14 +108,50 @@ export function StudentDashboardClient({
   const [tenthPercentage, setTenthPercentage] = useState(
     initialStudent.tenth_percentage ? String(initialStudent.tenth_percentage) : ""
   );
+  const [tenthScoreType, setTenthScoreType] = useState<BoardScoreType>(
+    initialStudent.tenth_score_type || "PERCENTAGE"
+  );
   const [twelfthPercentage, setTwelfthPercentage] = useState(
     initialStudent.twelfth_percentage
       ? String(initialStudent.twelfth_percentage)
       : ""
   );
+  const [twelfthScoreType, setTwelfthScoreType] = useState<BoardScoreType>(
+    initialStudent.twelfth_score_type || "PERCENTAGE"
+  );
+  const [hasBacklog, setHasBacklog] = useState<boolean>(
+    Boolean(initialStudent.has_backlog)
+  );
+  const [backlogs, setBacklogs] = useState<BacklogEntry[]>(
+    Array.isArray(initialStudent.backlogs) && initialStudent.backlogs.length > 0
+      ? initialStudent.backlogs
+      : [{ semester: 1, subject: "" }]
+  );
+  const [graduationDegree, setGraduationDegree] = useState(
+    initialStudent.graduation_degree || ""
+  );
+  const [graduationScore, setGraduationScore] = useState(
+    initialStudent.graduation_score !== null &&
+      initialStudent.graduation_score !== undefined
+      ? String(initialStudent.graduation_score)
+      : ""
+  );
+  const [graduationScoreType, setGraduationScoreType] =
+    useState<BoardScoreType>(
+      initialStudent.graduation_score_type || "PERCENTAGE"
+    );
   const [achievements, setAchievements] = useState(
     initialStudent.achievements_till_12th || ""
   );
+  const [internships, setInternships] = useState(
+    initialStudent.internships || ""
+  );
+  const [projects, setProjects] = useState(initialStudent.projects || "");
+  const [activeCompanyModal, setActiveCompanyModal] = useState<Company | null>(
+    null
+  );
+  const [confirmApplyCompany, setConfirmApplyCompany] =
+    useState<Company | null>(null);
 
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploadingResume, setUploadingResume] = useState(false);
@@ -232,8 +281,19 @@ export function StudentDashboardClient({
           score_type: scoreType,
           semester_scores: semesterScores,
           tenth_percentage: Number(tenthPercentage),
+          tenth_score_type: tenthScoreType,
           twelfth_percentage: Number(twelfthPercentage),
+          twelfth_score_type: twelfthScoreType,
+          has_backlog: hasBacklog,
+          backlogs: hasBacklog ? backlogs : [],
+          graduation_degree: graduationDegree,
+          graduation_score: MASTERS_COURSES.has(course)
+            ? Number(graduationScore)
+            : null,
+          graduation_score_type: graduationScoreType,
           achievements_till_12th: achievements,
+          internships,
+          projects,
         }),
       });
 
@@ -248,7 +308,7 @@ export function StudentDashboardClient({
         setProfileFeedback({
           type: "success",
           text: json.student.profile_completed
-            ? "Academic profile saved! You can now mark your interest in placement drives."
+            ? "Academic profile saved! You can now apply to placement drives."
             : "Academic details saved! Please upload your PDF CV below to complete your profile.",
         });
       }
@@ -290,9 +350,9 @@ export function StudentDashboardClient({
   }
 
   const filteredCompanies = useMemo(() => {
-    const now = Date.now();
     const filtered = companies.filter((company) => {
-      const isOpen = new Date(company.deadline).getTime() > now;
+      const driveStatus = resolveCompanyDriveStatus(company);
+      const isOpen = driveStatus === "Registration Open";
       const eligibility = checkStudentEligibility(student, company);
       const myStatus = responseByCompany.get(company.id);
 
@@ -358,7 +418,7 @@ export function StudentDashboardClient({
                 </p>
                 <p className="text-xs text-amber-800 mt-0.5">
                   {!student.resume_path
-                    ? "Fill in your academic details and upload your PDF resume so placement coordinators can view your profile and you can mark interest in companies."
+                    ? "Fill in your academic details and upload your PDF resume so Placement Officers can view your profile and you can apply to companies."
                     : "Save your academic details below to unlock company applications."}
                 </p>
               </div>
@@ -416,8 +476,7 @@ export function StudentDashboardClient({
                   Campus Placement Drives
                 </h1>
                 <p className="text-sm text-slate-600">
-                  Review listed companies and mark Interested or Not Interested
-                  before the deadline.
+                  Click any company card to view full details filled by the Placement Officer and apply before the deadline.
                 </p>
               </div>
 
@@ -428,7 +487,7 @@ export function StudentDashboardClient({
                       { id: "all", label: "All" },
                       { id: "open", label: "Open" },
                       { id: "eligible", label: "Eligible" },
-                      { id: "interested", label: "Interested" },
+                      { id: "interested", label: "Applied" },
                     ] as const
                   ).map((tab) => (
                     <button
@@ -523,32 +582,48 @@ export function StudentDashboardClient({
             ) : (
               <div className="grid gap-5 md:grid-cols-2">
                 {filteredCompanies.map((company) => {
-                  const isOpen =
-                    new Date(company.deadline).getTime() > Date.now();
+                  const driveStatus = resolveCompanyDriveStatus(company);
+                  const isOpen = driveStatus === "Registration Open";
                   const eligibility = checkStudentEligibility(student, company);
                   const myStatus = responseByCompany.get(company.id);
+                  const isApplied = myStatus === "interested";
                   const isBusy = respondingId === company.id;
 
                   return (
                     <div
                       key={company.id}
-                      className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-md"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setActiveCompanyModal(company)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setActiveCompanyModal(company);
+                        }
+                      }}
+                      className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:border-[#2f228c]/40 hover:shadow-md cursor-pointer text-left"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <h2 className="text-lg font-bold text-slate-900">
                                 {company.name}
                               </h2>
                               <span
                                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                  isOpen
+                                  driveStatus === "Registration Open"
                                     ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                    : driveStatus === "Drive in Process"
+                                    ? "bg-blue-50 text-blue-700 border border-blue-200"
+                                    : driveStatus === "Drive on Hold"
+                                    ? "bg-amber-50 text-amber-700 border border-amber-200"
+                                    : driveStatus === "Drive Cancelled"
+                                    ? "bg-rose-50 text-rose-700 border border-rose-200"
                                     : "bg-slate-100 text-slate-600 border border-slate-200"
                                 }`}
                               >
-                                {isOpen ? "Open" : "Closed"}
+                                {driveStatus}
                               </span>
                             </div>
                             <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -638,59 +713,43 @@ export function StudentDashboardClient({
                       <div className="mt-5 border-t border-slate-100 pt-4">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-medium text-slate-500">
-                            Your Status:{" "}
-                            {myStatus === "interested" ? (
-                              <span className="font-semibold text-emerald-700">
-                                Interested
-                              </span>
-                            ) : myStatus === "not_interested" ? (
-                              <span className="font-semibold text-slate-700">
-                                Not Interested
-                              </span>
-                            ) : (
-                              <span>Not Responded</span>
-                            )}
+                            {Array.isArray(company.special_attachments) &&
+                              company.special_attachments.length > 0 && (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 mr-2">
+                                  <Paperclip className="h-3 w-3" />
+                                  {company.special_attachments.length} Special Attachment(s)
+                                </span>
+                              )}
+                            <span className="text-[#2f228c] font-semibold">
+                              Click card for full details
+                            </span>
                           </span>
 
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
                               disabled={
-                                isBusy || !isOpen || !eligibility.eligible
+                                isBusy ||
+                                isApplied ||
+                                !isOpen ||
+                                !eligibility.eligible
                               }
-                              onClick={() =>
-                                handleRespond(company.id, "interested")
-                              }
-                              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                                myStatus === "interested"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setConfirmApplyCompany(company);
+                              }}
+                              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer disabled:cursor-not-allowed ${
+                                isApplied
                                   ? "bg-emerald-600 text-white shadow-sm"
-                                  : "border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                  : "bg-[#2f228c] text-[#fdfeff] hover:bg-[#23186d] disabled:opacity-50"
                               }`}
                             >
                               {isBusy ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <ThumbsUp className="h-3.5 w-3.5" />
-                              )}
-                              Interested
-                            </button>
-
-                            <button
-                              type="button"
-                              disabled={
-                                isBusy || !isOpen || !student.profile_completed
-                              }
-                              onClick={() =>
-                                handleRespond(company.id, "not_interested")
-                              }
-                              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                                myStatus === "not_interested"
-                                  ? "bg-slate-800 text-white shadow-sm"
-                                  : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
-                              }`}
-                            >
-                              <ThumbsDown className="h-3.5 w-3.5" />
-                              Not Interested
+                              ) : isApplied ? (
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                              ) : null}
+                              {isApplied ? "Applied" : "Apply"}
                             </button>
                           </div>
                         </div>
@@ -788,7 +847,7 @@ export function StudentDashboardClient({
                   <p className="mt-1 text-xs text-slate-500">
                     {student.resume_path
                       ? `Uploaded: ${student.resume_filename || "resume.pdf"}`
-                      : "Required to complete your profile and appear in Admin shortlists."}
+                      : "Required to complete your profile and appear in Placement Officer shortlists."}
                   </p>
                 </div>
 
@@ -845,7 +904,7 @@ export function StudentDashboardClient({
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
                   You can update these details anytime. Changes reflect
-                  immediately on the Admin dashboard.
+                  immediately on the Placement Officer dashboard.
                 </p>
               </div>
 
@@ -1031,60 +1090,311 @@ export function StudentDashboardClient({
                 )}
               </div>
 
-              {/* 10th & 12th Scores */}
+              {/* 10th & 12th Scores (Percentage, CGPA / 9.5, CGPA / 10) */}
               <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Class 10th Score (%) *
-                  </label>
+                <div className="rounded-xl border border-slate-200 p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Class 10th Marks *
+                    </label>
+                    <select
+                      value={tenthScoreType}
+                      onChange={(e) =>
+                        setTenthScoreType(e.target.value as BoardScoreType)
+                      }
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700"
+                    >
+                      {BOARD_SCORE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <input
                     type="number"
                     step="0.01"
                     min="0"
-                    max="100"
+                    max={
+                      BOARD_SCORE_OPTIONS.find((o) => o.value === tenthScoreType)
+                        ?.max ?? 100
+                    }
                     required
                     value={tenthPercentage}
                     onChange={(e) => setTenthPercentage(e.target.value)}
-                    placeholder="e.g., 91.4"
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    placeholder={
+                      tenthScoreType === "PERCENTAGE"
+                        ? "e.g., 91.4"
+                        : tenthScoreType === "CGPA_9_5"
+                        ? "e.g., 8.8 (max 9.5)"
+                        : "e.g., 9.2 (max 10)"
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Class 12th Score (%) *
-                  </label>
+                <div className="rounded-xl border border-slate-200 p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Class 12th Marks *
+                    </label>
+                    <select
+                      value={twelfthScoreType}
+                      onChange={(e) =>
+                        setTwelfthScoreType(e.target.value as BoardScoreType)
+                      }
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700"
+                    >
+                      {BOARD_SCORE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <input
                     type="number"
                     step="0.01"
                     min="0"
-                    max="100"
+                    max={
+                      BOARD_SCORE_OPTIONS.find(
+                        (o) => o.value === twelfthScoreType
+                      )?.max ?? 100
+                    }
                     required
                     value={twelfthPercentage}
                     onChange={(e) => setTwelfthPercentage(e.target.value)}
-                    placeholder="e.g., 88.6"
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    placeholder={
+                      twelfthScoreType === "PERCENTAGE"
+                        ? "e.g., 88.6"
+                        : twelfthScoreType === "CGPA_9_5"
+                        ? "e.g., 8.4 (max 9.5)"
+                        : "e.g., 8.9 (max 10)"
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   />
                 </div>
               </div>
 
-              {/* Special Achievements (Education only till 12th) */}
-              <div>
-                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
-                  <Award className="h-4 w-4 text-amber-500" />
-                  Special Achievements (Educational only, up to Class 12th)
-                </label>
-                <textarea
-                  rows={3}
-                  value={achievements}
-                  onChange={(e) => setAchievements(e.target.value)}
-                  placeholder="Optional — list academic/educational achievements up to Class 12th only (e.g., NTSE Scholar, IMO Gold Medal, State Board Merit Certificate, CBSE 100% in Math)."
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                />
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Strictly include educational achievements attained up to Class
-                  12th.
-                </p>
+              {/* Graduation Details (Masters Students Only) */}
+              {MASTERS_COURSES.has(course) && (
+                <div className="rounded-xl border border-blue-200 bg-blue-50/30 p-4 space-y-3">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Graduation Details (Required for Masters: {course})
+                  </h3>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Graduation Degree / Stream
+                      </label>
+                      <input
+                        type="text"
+                        value={graduationDegree}
+                        onChange={(e) => setGraduationDegree(e.target.value)}
+                        placeholder="e.g., BCA, B.Tech CSE, B.Sc CS"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <label className="block text-xs font-semibold text-slate-700">
+                          Graduation Score *
+                        </label>
+                        <select
+                          value={graduationScoreType}
+                          onChange={(e) =>
+                            setGraduationScoreType(
+                              e.target.value as BoardScoreType
+                            )
+                          }
+                          className="rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-xs"
+                        >
+                          {BOARD_SCORE_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        max={
+                          BOARD_SCORE_OPTIONS.find(
+                            (o) => o.value === graduationScoreType
+                          )?.max ?? 100
+                        }
+                        required
+                        value={graduationScore}
+                        onChange={(e) => setGraduationScore(e.target.value)}
+                        placeholder="e.g., 78.5 or 8.2"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Backlogs (Yes / No + Semester & Subject) */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Active / Past Backlogs
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Do you have any backlog in any semester?
+                    </p>
+                  </div>
+                  <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setHasBacklog(false)}
+                      className={`rounded-md px-3.5 py-1 text-xs font-semibold cursor-pointer ${
+                        !hasBacklog
+                          ? "bg-emerald-600 text-white"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      No
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHasBacklog(true);
+                        if (backlogs.length === 0) {
+                          setBacklogs([{ semester: 1, subject: "" }]);
+                        }
+                      }}
+                      className={`rounded-md px-3.5 py-1 text-xs font-semibold cursor-pointer ${
+                        hasBacklog
+                          ? "bg-rose-600 text-white"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      Yes
+                    </button>
+                  </div>
+                </div>
+
+                {hasBacklog && (
+                  <div className="space-y-2 pt-1">
+                    {backlogs.map((b, idx) => (
+                      <div key={idx} className="flex flex-wrap items-center gap-2">
+                        <select
+                          value={b.semester}
+                          onChange={(e) => {
+                            const sem = Number(e.target.value);
+                            setBacklogs((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, semester: sem } : item
+                              )
+                            );
+                          }}
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800"
+                        >
+                          {Array.from(
+                            { length: courseConfig.maxSemesters },
+                            (_, i) => i + 1
+                          ).map((sem) => (
+                            <option key={sem} value={sem}>
+                              Semester {sem}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="text"
+                          required
+                          value={b.subject}
+                          onChange={(e) => {
+                            const subject = e.target.value;
+                            setBacklogs((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, subject } : item
+                              )
+                            );
+                          }}
+                          placeholder="Enter subject name (e.g., Data Structures)"
+                          className="min-w-[200px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+                        />
+                        {backlogs.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setBacklogs((prev) =>
+                                prev.filter((_, i) => i !== idx)
+                              )
+                            }
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBacklogs((prev) => [
+                          ...prev,
+                          { semester: 1, subject: "" },
+                        ])
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add Another Backlog
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Special Achievements, Internships & Projects */}
+              <div className="space-y-4">
+                <div>
+                  <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                    <Award className="h-4 w-4 text-amber-500" />
+                    Special Achievements
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={achievements}
+                    onChange={(e) => setAchievements(e.target.value)}
+                    placeholder="Optional — list hackathons, awards, scholarships, certifications, coding ranks, etc."
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                      <Briefcase className="h-4 w-4 text-[#2f228c]" />
+                      Internships
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={internships}
+                      onChange={(e) => setInternships(e.target.value)}
+                      placeholder="Optional — list company name, role, duration, and key work."
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                      <Sparkles className="h-4 w-4 text-[#d7201c]" />
+                      Projects
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={projects}
+                      onChange={(e) => setProjects(e.target.value)}
+                      placeholder="Optional — list key academic or personal projects and tech stack."
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
@@ -1103,6 +1413,217 @@ export function StudentDashboardClient({
           </section>
         )}
       </main>
+
+      {/* Clickable Company Details Modal */}
+      {activeCompanyModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setActiveCompanyModal(null)}
+        >
+          <div
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-xl font-bold text-slate-900">
+                    {activeCompanyModal.name}
+                  </h2>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                    {resolveCompanyDriveStatus(activeCompanyModal)}
+                  </span>
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {parseCompanyRoles(activeCompanyModal.role).map((r) => (
+                    <span
+                      key={r}
+                      className="inline-block rounded-md bg-[#2f228c]/[0.08] px-2.5 py-0.5 text-xs font-semibold text-[#2f228c]"
+                    >
+                      {r}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveCompanyModal(null)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-xs sm:grid-cols-2">
+              <div>
+                <span className="font-semibold text-slate-500">Package: </span>
+                <span className="font-bold text-slate-900">
+                  {activeCompanyModal.package_ctc}
+                </span>
+              </div>
+              <div>
+                <span className="font-semibold text-slate-500">Location: </span>
+                <span className="text-slate-800">{activeCompanyModal.location}</span>
+              </div>
+              <div>
+                <span className="font-semibold text-slate-500">Deadline / Drive Date: </span>
+                <span className="text-slate-800">
+                  {activeCompanyModal.description.includes("[DRIVE_DATE_TBD]")
+                    ? "To Be Decided"
+                    : formatDateTime(activeCompanyModal.deadline)}
+                </span>
+              </div>
+              <div>
+                <span className="font-semibold text-slate-500">Posted On: </span>
+                <span className="text-slate-800">
+                  {formatDateOnly(activeCompanyModal.created_at)}
+                </span>
+              </div>
+              <div className="sm:col-span-2">
+                <span className="font-semibold text-slate-500">Eligibility Criteria: </span>
+                <span className="text-slate-800">
+                  Courses:{" "}
+                  {activeCompanyModal.allowed_courses?.length
+                    ? activeCompanyModal.allowed_courses.join(", ")
+                    : "All"}
+                  {activeCompanyModal.min_tenth_percentage !== null
+                    ? ` | Min 10th: ${activeCompanyModal.min_tenth_percentage}%`
+                    : ""}
+                  {activeCompanyModal.min_twelfth_percentage !== null
+                    ? ` | Min 12th: ${activeCompanyModal.min_twelfth_percentage}%`
+                    : ""}
+                  {activeCompanyModal.min_sem_cgpa !== null
+                    ? ` | Min Sem CGPA: ${activeCompanyModal.min_sem_cgpa}`
+                    : ""}
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <h3 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+                Full Drive Description
+              </h3>
+              <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm leading-relaxed text-slate-700 whitespace-pre-line">
+                {activeCompanyModal.description
+                  .replace("[DRIVE_DATE_TBD] | ", "")
+                  .replace("[DRIVE_DATE_TBD]", "")}
+              </p>
+            </div>
+
+            {Array.isArray(activeCompanyModal.special_attachments) &&
+              activeCompanyModal.special_attachments.length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-700">
+                    <Paperclip className="h-3.5 w-3.5" />
+                    Special Attachments &amp; Company Requirements
+                  </h3>
+                  <div className="space-y-2">
+                    {activeCompanyModal.special_attachments.map((att) => (
+                      <div
+                        key={att.id}
+                        className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 text-xs"
+                      >
+                        <div className="font-bold text-slate-900">
+                          {att.label || "Special Requirement"}
+                        </div>
+                        {att.value && (
+                          <p className="mt-1 text-slate-700 whitespace-pre-line">
+                            {att.value}
+                          </p>
+                        )}
+                        {att.file_url && (
+                          <a
+                            href={att.file_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-2 inline-flex items-center gap-1 font-semibold text-[#2f228c] hover:underline"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            {att.file_name || "Open Attachment"}
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+            <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                onClick={() => setActiveCompanyModal(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Close
+              </button>
+              {(() => {
+                const isOpen =
+                  resolveCompanyDriveStatus(activeCompanyModal) ===
+                  "Registration Open";
+                const elig = checkStudentEligibility(
+                  student,
+                  activeCompanyModal
+                );
+                const applied =
+                  responseByCompany.get(activeCompanyModal.id) === "interested";
+                return (
+                  <button
+                    type="button"
+                    disabled={applied || !isOpen || !elig.eligible}
+                    onClick={() => setConfirmApplyCompany(activeCompanyModal)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed ${
+                      applied
+                        ? "bg-emerald-600 text-white"
+                        : "bg-[#2f228c] text-white hover:bg-[#23186d] disabled:opacity-50"
+                    }`}
+                  >
+                    {applied ? "Applied" : "Apply Now"}
+                  </button>
+                );
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Apply Confirmation Modal */}
+      {confirmApplyCompany && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl space-y-4">
+            <h3 className="text-base font-bold text-slate-900">
+              Confirm Application
+            </h3>
+            <p className="text-sm text-slate-600">
+              Are you sure you want to apply to{" "}
+              <span className="font-semibold text-slate-900">
+                {confirmApplyCompany.name}
+              </span>
+              ?
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmApplyCompany(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                No
+              </button>
+              <button
+                type="button"
+                disabled={respondingId === confirmApplyCompany.id}
+                onClick={async () => {
+                  const target = confirmApplyCompany;
+                  setConfirmApplyCompany(null);
+                  await handleRespond(target.id, "interested");
+                }}
+                className="rounded-xl bg-[#2f228c] px-4 py-2 text-xs font-semibold text-white hover:bg-[#23186d] cursor-pointer"
+              >
+                Yes, Apply
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -25,11 +25,15 @@ import { LeadershipPipelineTabs } from "./LeadershipPipelineTabs";
 import { SignOutButton } from "./SignOutButton";
 import { UnifiedStudentDirectory } from "./UnifiedStudentDirectory";
 import { sortCompanies, type CompanySortOption } from "@/lib/companySort";
-import { parseCompanyRoles } from "@/lib/companyValidation";
-import { COURSES } from "@/lib/constants";
+import {
+  parseCompanyRoles,
+  resolveCompanyDriveStatus,
+} from "@/lib/companyValidation";
+import { COURSES, PLACEMENT_DRIVE_STATUSES } from "@/lib/constants";
 import { formatDateOnly, formatDateTime } from "@/lib/dateFormat";
 import {
   calculateAverageScore,
+  formatBoardScore,
   formatSemesterScores,
 } from "@/lib/eligibility";
 import { downloadInterestedStudentsPdf } from "@/lib/pdf";
@@ -80,11 +84,9 @@ export function LeadershipDashboardClient({
     "companies" | "students" | "pipeline" | "placements" | "targets"
   >("companies");
 
-  // Tab 1: Companies & Admin Filter State
+  // Tab 1: Companies & Placement Officer Filter State
   const [adminFilter, setAdminFilter] = useState<string>("ALL");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "OPEN" | "CLOSED">(
-    "ALL"
-  );
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [companyQuery, setCompanyQuery] = useState("");
   const [companySortBy, setCompanySortBy] =
     useState<CompanySortOption>("posted_desc");
@@ -181,15 +183,13 @@ export function LeadershipDashboardClient({
   }, [initialCompanies, countsByCompany]);
 
   const filteredAndSortedCompanies = useMemo(() => {
-    const now = Date.now();
     const q = companyQuery.trim().toLowerCase();
     const filtered = initialCompanies.filter((c) => {
       const adminEmail = (c.created_by || "").toLowerCase();
       if (adminFilter !== "ALL" && adminEmail !== adminFilter) return false;
 
-      const isOpen = new Date(c.deadline).getTime() > now;
-      if (statusFilter === "OPEN" && !isOpen) return false;
-      if (statusFilter === "CLOSED" && isOpen) return false;
+      const cStatus = resolveCompanyDriveStatus(c);
+      if (statusFilter !== "ALL" && cStatus !== statusFilter) return false;
 
       if (!q) return true;
       return (
@@ -345,7 +345,7 @@ export function LeadershipDashboardClient({
               {initialCompanies.length}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Posted by {adminSummaries.length} admin coordinator(s)
+              Posted by {adminSummaries.length} Placement Officer(s)
             </p>
           </div>
 
@@ -401,7 +401,7 @@ export function LeadershipDashboardClient({
             }`}
           >
             <Building2 className="h-4 w-4" />
-            Companies by Admin ({initialCompanies.length})
+            Companies by Placement Officer ({initialCompanies.length})
           </button>
 
           <button
@@ -480,7 +480,7 @@ export function LeadershipDashboardClient({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-600">
                   <Filter className="h-4 w-4 text-[#d7201c]" />
-                  Filter by Posting Admin &amp; Sort Drives
+                  Filter by Placement Officer &amp; Sort Drives
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -490,19 +490,19 @@ export function LeadershipDashboardClient({
                       type="text"
                       value={companyQuery}
                       onChange={(e) => setCompanyQuery(e.target.value)}
-                      placeholder="Search company, role, admin..."
+                      placeholder="Search company, role, officer..."
                       className="rounded-xl border border-slate-200 bg-[#fdfeff] pl-8 pr-3 py-1.5 text-xs text-slate-900 focus:border-[#2f228c] focus:outline-none"
                     />
                   </div>
 
                   <select
-                    aria-label="Filter by admin"
+                    aria-label="Filter by Placement Officer"
                     value={adminFilter}
                     onChange={(e) => setAdminFilter(e.target.value)}
                     className="rounded-xl border border-slate-200 bg-[#fdfeff] px-3 py-1.5 text-xs font-semibold text-slate-700 focus:border-[#2f228c] focus:outline-none cursor-pointer"
                   >
                     <option value="ALL">
-                      All Admins ({initialCompanies.length})
+                      All Placement Officers ({initialCompanies.length})
                     </option>
                     {adminSummaries.map((admin) => (
                       <option key={admin.email} value={admin.email}>
@@ -514,16 +514,15 @@ export function LeadershipDashboardClient({
                   <select
                     aria-label="Filter by drive status"
                     value={statusFilter}
-                    onChange={(e) =>
-                      setStatusFilter(
-                        e.target.value as "ALL" | "OPEN" | "CLOSED"
-                      )
-                    }
+                    onChange={(e) => setStatusFilter(e.target.value)}
                     className="rounded-xl border border-slate-200 bg-[#fdfeff] px-3 py-1.5 text-xs font-semibold text-slate-700 focus:border-[#2f228c] focus:outline-none cursor-pointer"
                   >
-                    <option value="ALL">All Statuses</option>
-                    <option value="OPEN">Open Only</option>
-                    <option value="CLOSED">Closed Only</option>
+                    <option value="ALL">All Drive Statuses</option>
+                    {PLACEMENT_DRIVE_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
                   </select>
 
                   <CompanySortSelect
@@ -545,7 +544,7 @@ export function LeadershipDashboardClient({
                         : "border-slate-200 bg-[#fdfeff] text-slate-700 hover:bg-slate-50"
                     }`}
                   >
-                    All Admins ({initialCompanies.length})
+                    All Placement Officers ({initialCompanies.length})
                   </button>
                   {adminSummaries.map((admin) => {
                     const active = adminFilter === admin.email;
@@ -571,7 +570,7 @@ export function LeadershipDashboardClient({
                           }`}
                         >
                           {admin.companyCount} posted &bull;{" "}
-                          {admin.interestedTotal} interested
+                          {admin.interestedTotal} applied
                         </span>
                       </button>
                     );
@@ -585,15 +584,14 @@ export function LeadershipDashboardClient({
               <div className="lg:col-span-4 space-y-2.5">
                 {filteredAndSortedCompanies.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-slate-300 bg-[#fdfeff] p-8 text-center text-sm text-slate-500">
-                    No companies match your selected admin/filter.
+                    No companies match your selected Placement Officer/filter.
                   </div>
                 ) : (
                   filteredAndSortedCompanies.map((company) => {
                     const stats = countsByCompany.get(company.id);
                     const interestedCount = stats?.interested.length ?? 0;
                     const notInterestedCount = stats?.notInterestedCount ?? 0;
-                    const isOpen =
-                      new Date(company.deadline).getTime() > Date.now();
+                    const cStatus = resolveCompanyDriveStatus(company);
                     const isSelected = selectedCompany?.id === company.id;
 
                     return (
@@ -625,12 +623,18 @@ export function LeadershipDashboardClient({
                           </div>
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                              isOpen
+                              cStatus === "Registration Open"
                                 ? "bg-emerald-100 text-emerald-700"
+                                : cStatus === "Drive in Process"
+                                ? "bg-blue-100 text-blue-700"
+                                : cStatus === "Drive on Hold"
+                                ? "bg-amber-100 text-amber-700"
+                                : cStatus === "Drive Cancelled"
+                                ? "bg-rose-100 text-rose-700"
                                 : "bg-slate-100 text-slate-600"
                             }`}
                           >
-                            {isOpen ? "Open" : "Closed"}
+                            {cStatus}
                           </span>
                         </div>
 
@@ -640,9 +644,8 @@ export function LeadershipDashboardClient({
 
                         <div className="mt-2 flex items-center justify-between text-xs text-slate-600">
                           <span className="font-semibold text-emerald-700">
-                            {interestedCount} Interested
+                            {interestedCount} Applied
                           </span>
-                          <span>{notInterestedCount} Declined</span>
                           <span className="text-slate-500">
                             {company.package_ctc}
                           </span>
@@ -722,23 +725,24 @@ export function LeadershipDashboardClient({
                         className="inline-flex items-center gap-2 rounded-xl bg-[#2f228c] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#fdfeff] shadow-sm hover:bg-[#23186d] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Download className="h-4 w-4" />
-                        Download Interested List (PDF)
+                        Download Applied List (PDF)
                       </button>
                     </div>
 
                     <p className="text-sm text-slate-600 whitespace-pre-line">
-                      {selectedCompany.description}
+                      {selectedCompany.description
+                        .replace("[DRIVE_DATE_TBD] | ", "")
+                        .replace("[DRIVE_DATE_TBD]", "")}
                     </p>
 
                     <div>
                       <h3 className="mb-3 text-base font-bold text-[#18162b]">
-                        Interested Students ({selectedInterestedStudents.length}
-                        )
+                        Applied Students ({selectedInterestedStudents.length})
                       </h3>
 
                       {selectedInterestedStudents.length === 0 ? (
                         <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-8 text-center text-sm text-slate-500">
-                          No students have marked Interested for{" "}
+                          No students have applied for{" "}
                           {selectedCompany.name} yet.
                         </div>
                       ) : (
@@ -760,7 +764,7 @@ export function LeadershipDashboardClient({
                                   Past Sem Scores
                                 </th>
                                 <th className="px-3 py-2.5 font-semibold">
-                                  Total Interested Drives
+                                  Total Applied Drives
                                 </th>
                                 <th className="px-3 py-2.5 font-semibold">
                                   CV
@@ -798,8 +802,20 @@ export function LeadershipDashboardClient({
                                       </div>
                                     </td>
                                     <td className="px-3 py-3 whitespace-nowrap">
-                                      <div>10th: {s.tenth_percentage}%</div>
-                                      <div>12th: {s.twelfth_percentage}%</div>
+                                      <div>
+                                        10th:{" "}
+                                        {formatBoardScore(
+                                          s.tenth_percentage,
+                                          s.tenth_score_type
+                                        )}
+                                      </div>
+                                      <div>
+                                        12th:{" "}
+                                        {formatBoardScore(
+                                          s.twelfth_percentage,
+                                          s.twelfth_score_type
+                                        )}
+                                      </div>
                                     </td>
                                     <td className="px-3 py-3 max-w-[190px] text-slate-700">
                                       {formatSemesterScores(

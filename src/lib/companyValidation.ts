@@ -1,3 +1,6 @@
+import { PLACEMENT_DRIVE_STATUSES } from "./constants";
+import type { PlacementDriveStatus, SpecialAttachment } from "./types";
+
 export interface ValidatedCompanyPayload {
   name: string;
   role: string;
@@ -5,10 +8,27 @@ export interface ValidatedCompanyPayload {
   location: string;
   description: string;
   deadline: string;
+  drive_status: PlacementDriveStatus;
+  special_attachments: SpecialAttachment[];
   allowed_courses: string[];
   min_tenth_percentage: number | null;
   min_twelfth_percentage: number | null;
   min_sem_cgpa: number | null;
+}
+
+export function resolveCompanyDriveStatus(company: {
+  drive_status?: PlacementDriveStatus | null;
+  deadline: string;
+}): PlacementDriveStatus {
+  if (
+    company.drive_status &&
+    (PLACEMENT_DRIVE_STATUSES as readonly string[]).includes(company.drive_status)
+  ) {
+    return company.drive_status;
+  }
+  return new Date(company.deadline).getTime() > Date.now()
+    ? "Registration Open"
+    : "Drive Completed";
 }
 
 function parseOptionalNumber(val: unknown): number | null {
@@ -77,6 +97,30 @@ export function parseCompanyPayload(
   const minTwelfth = parseOptionalNumber(body.min_twelfth_percentage);
   const minSemCgpa = parseOptionalNumber(body.min_sem_cgpa);
 
+  const rawStatus = String(body.drive_status ?? "").trim();
+  const driveStatus: PlacementDriveStatus = (
+    PLACEMENT_DRIVE_STATUSES as readonly string[]
+  ).includes(rawStatus)
+    ? (rawStatus as PlacementDriveStatus)
+    : "Registration Open";
+
+  const specialAttachments: SpecialAttachment[] = Array.isArray(
+    body.special_attachments
+  )
+    ? (body.special_attachments as Array<Record<string, unknown>>)
+        .map((item, idx) => ({
+          id: String(item.id ?? `att-${idx}`),
+          label: String(item.label ?? "").trim(),
+          type: (["text", "link", "file"].includes(String(item.type ?? ""))
+            ? String(item.type)
+            : "text") as "text" | "link" | "file",
+          value: String(item.value ?? "").trim(),
+          file_url: item.file_url ? String(item.file_url).trim() : undefined,
+          file_name: item.file_name ? String(item.file_name).trim() : undefined,
+        }))
+        .filter((a) => a.label || a.value || a.file_url)
+    : [];
+
   if (!name || !role || !packageCtc || !description || !deadlineRaw) {
     return {
       error:
@@ -97,6 +141,8 @@ export function parseCompanyPayload(
       location,
       description,
       deadline: deadlineDate.toISOString(),
+      drive_status: driveStatus,
+      special_attachments: specialAttachments,
       allowed_courses: allowedCourses,
       min_tenth_percentage: minTenth,
       min_twelfth_percentage: minTwelfth,

@@ -22,7 +22,7 @@ interface GoogleSignInCardProps {
 const ERROR_MESSAGES: Record<string, string> = {
   invalid_domain: `Access denied. Only @${ALLOWED_STUDENT_DOMAIN} Google accounts are allowed for Student login.`,
   unauthorized_admin:
-    "Access denied. This Google email is not authorized as a PlaceOn Admin. Contact the Placement Cell to get whitelisted.",
+    "Access denied. This Google email is not authorized as a PlaceOn Placement Officer. Contact the Placement Cell to get whitelisted.",
   unauthorized_leadership:
     "Access denied. This Google email is not authorized for the Dean / Director / HoD portal.",
   oauth_failed:
@@ -71,13 +71,13 @@ export function GoogleSignInCard({ role, errorCode }: GoogleSignInCardProps) {
   const portalLabel = isStudent
     ? "Student Portal"
     : isAdmin
-    ? "Admin Portal"
+    ? "Placement Officer Portal"
     : "Dean / Director / HoD";
 
   const heading = isStudent
     ? "Student Google Sign-In"
     : isAdmin
-    ? "Admin Google Sign-In"
+    ? "Placement Officer Google Sign-In"
     : "Leadership Google Sign-In";
 
   return (
@@ -140,11 +140,11 @@ export function GoogleSignInCard({ role, errorCode }: GoogleSignInCardProps) {
               </>
             ) : isAdmin ? (
               <>
-                Restricted to authorized Placement Cell coordinators. Only{" "}
+                Restricted to authorized Placement Officers. Only{" "}
                 <span className="font-semibold text-[#d7201c]">
-                  whitelisted admin email IDs
+                  whitelisted Placement Officer email IDs
                 </span>{" "}
-                can access the PlaceOn Admin dashboard.
+                can access the PlaceOn Placement Officer dashboard.
               </>
             ) : (
               <>

@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { isAdminEmail, normalizeEmail } from "@/lib/auth";
 import { formatPackageLpa } from "@/lib/companyValidation";
+import { PLACEMENT_DRIVE_STATUSES } from "@/lib/constants";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 const VALID_CATEGORIES = new Set(["Technical", "Non-tech", "Both"]);
+const VALID_STATUSES = new Set<string>(PLACEMENT_DRIVE_STATUSES);
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -81,6 +83,9 @@ export async function POST(request: Request) {
       eligibility: String(body.eligibility ?? "").trim(),
       company_package: formatPackageLpa(String(body.company_package ?? "")),
       drive_date: body.drive_date ? String(body.drive_date).slice(0, 10) : null,
+      drive_status: VALID_STATUSES.has(String(body.drive_status ?? ""))
+        ? String(body.drive_status)
+        : "Registration Open",
       remarks: String(body.remarks ?? "").trim(),
     })
     .select("*")
@@ -134,6 +139,9 @@ export async function PATCH(request: Request) {
       eligibility: String(body.eligibility ?? "").trim(),
       company_package: formatPackageLpa(String(body.company_package ?? "")),
       drive_date: body.drive_date ? String(body.drive_date).slice(0, 10) : null,
+      drive_status: VALID_STATUSES.has(String(body.drive_status ?? ""))
+        ? String(body.drive_status)
+        : "Registration Open",
       remarks: String(body.remarks ?? "").trim(),
     })
     .eq("id", id)

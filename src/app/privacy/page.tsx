@@ -48,15 +48,15 @@ export default function PrivacyPolicyPage() {
               <code className="rounded bg-slate-100 px-1 py-0.5">
                 @{ALLOWED_STUDENT_DOMAIN}
               </code>{" "}
-              accounts, and Admin access is restricted to authorized campus
+              accounts, and Placement Officer access is restricted to authorized campus
               placement coordinators.
             </p>
             <p>
               Students voluntarily submit academic records (course, branch,
               current year and semester, past semester scores, Class 10th and
-              12th scores, educational achievements up to Class 12th, and their
-              PDF CV/Resume) as well as their Interested / Not Interested
-              responses for listed placement drives.
+              12th scores, special achievements, internships, projects, and their
+              PDF CV/Resume) as well as their Apply responses for listed
+              placement drives.
             </p>
           </section>
 
@@ -75,12 +75,12 @@ export default function PrivacyPolicyPage() {
               </li>
               <li>
                 Send automated email notifications to registered students when a
-                new placement drive is posted by an Admin.
+                new placement drive is posted by a Placement Officer.
               </li>
               <li>
-                Allow authorized Placement Cell Admins to review student
-                profiles, download CVs, and export PDF shortlists of interested
-                candidates for recruiting companies.
+                Allow authorized Placement Officers to review student profiles,
+                download CVs, and export PDF shortlists of applied candidates
+                for recruiting companies.
               </li>
             </ul>
           </section>
@@ -93,7 +93,7 @@ export default function PrivacyPolicyPage() {
               Data and uploaded resumes are stored securely in Supabase with
               Row-Level Security (RLS) and private storage access controls.
               Student resumes are accessible only to the owning student and
-              authorized Placement Cell Admins through authenticated, time-limited
+              authorized Placement Officers through authenticated, time-limited
               signed links. We do not sell or share personal data with
               third-party advertisers.
             </p>

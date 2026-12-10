@@ -48,8 +48,8 @@ export default function TermsOfServicePage() {
               <code className="rounded bg-slate-100 px-1 py-0.5">
                 @{ALLOWED_STUDENT_DOMAIN}
               </code>{" "}
-              Google account. Admin portal access is restricted to explicitly
-              whitelisted placement coordinators.
+              Google account. Placement Officer portal access is restricted to
+              explicitly whitelisted placement coordinators.
             </p>
           </section>
 
@@ -60,7 +60,7 @@ export default function TermsOfServicePage() {
             <p>
               Students are responsible for providing accurate and truthful
               academic details, including Class 10th and 12th scores, semester
-              grades, educational achievements up to Class 12th, and an
+              grades, special achievements, internships, projects, and an
               authentic PDF CV/Resume. Submitting falsified academic records may
               result in disqualification from campus placement drives.
             </p>
@@ -86,8 +86,8 @@ export default function TermsOfServicePage() {
             <p>
               PlaceOn is provided on an &ldquo;as-is&rdquo; basis for campus
               placement coordination. The Placement Cell reserves the right to
-              update drive details, deadlines, eligibility rules, or admin
-              permissions as required.
+              update drive details, deadlines, eligibility rules, or Placement
+              Officer permissions as required.
             </p>
           </section>
         </div>

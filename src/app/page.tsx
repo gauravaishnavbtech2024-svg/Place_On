@@ -63,7 +63,7 @@ export default async function HomePage() {
                   href="/admin"
                   className="rounded-lg bg-[#d7201c] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#fdfeff] hover:bg-[#b31915] transition-colors"
                 >
-                  Admin Dashboard
+                  Placement Officer Dashboard
                 </Link>
               )}
               {activeIsLeadership && (
@@ -91,7 +91,7 @@ export default async function HomePage() {
           </h1>
           <p className="mt-4 text-base sm:text-lg text-slate-600">
             Streamlining campus recruitment for students and placement
-            coordinators — academic profiles, CV management, live drive alerts,
+            officers — academic profiles, CV management, live drive alerts,
             and instant PDF shortlists.
           </p>
         </div>
@@ -131,11 +131,13 @@ export default async function HomePage() {
                 </div>
               </div>
 
-              <h2 className="text-2xl font-bold text-[#18162b]">Admin</h2>
+              <h2 className="text-2xl font-bold text-[#18162b]">
+                Placement Officer
+              </h2>
             </div>
 
             <div className="mt-8 flex items-center justify-between rounded-xl bg-[#d7201c]/[0.07] px-4 py-3 text-sm font-semibold text-[#d7201c] transition-colors group-hover:bg-[#d7201c] group-hover:text-[#fdfeff]">
-              <span>Continue as Admin</span>
+              <span>Continue as Placement Officer</span>
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </div>
           </Link>

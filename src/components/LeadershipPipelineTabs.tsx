@@ -13,6 +13,7 @@ import {
   Target,
   UserCog,
 } from "lucide-react";
+import { PLACEMENT_DRIVE_STATUSES } from "@/lib/constants";
 import { exportPlacementWorkbook } from "@/lib/placementExcel";
 import type {
   AdminProfile,
@@ -100,14 +101,13 @@ export function LeadershipPipelineTabs({
   const [pDriveMonth, setPDriveMonth] = useState("ALL");
   const [pDateFrom, setPDateFrom] = useState("");
   const [pDateTo, setPDateTo] = useState("");
-  const [pDriveStatus, setPDriveStatus] = useState<
-    "ALL" | "UPCOMING" | "COMPLETED" | "TBD"
-  >("ALL");
+  const [pDriveStatus, setPDriveStatus] = useState<string>("ALL");
   const [pRemarksFilter, setPRemarksFilter] = useState<
     "ALL" | "WITH_REMARKS" | "NO_REMARKS"
   >("ALL");
+  const [pNameSort, setPNameSort] = useState<"none" | "asc" | "desc">("none");
   const [pSort, setPSort] = useState<
-    "date_desc" | "date_asc" | "company_asc" | "member_asc"
+    "date_desc" | "date_asc" | "company_asc"
   >("date_desc");
 
   const driveMembers = useMemo(() => {
@@ -164,11 +164,14 @@ export function LeadershipPipelineTabs({
       if (pDateTo && (!d.drive_date || d.drive_date > pDateTo)) {
         return false;
       }
-      if (pDriveStatus === "TBD" && d.drive_date) return false;
-      if (pDriveStatus === "UPCOMING" && (!d.drive_date || d.drive_date < todayIso)) {
-        return false;
-      }
-      if (pDriveStatus === "COMPLETED" && (!d.drive_date || d.drive_date >= todayIso)) {
+      const inferredStatus =
+        d.drive_status ||
+        (!d.drive_date
+          ? "Registration Open"
+          : d.drive_date < todayIso
+          ? "Drive Completed"
+          : "Registration Open");
+      if (pDriveStatus !== "ALL" && inferredStatus !== pDriveStatus) {
         return false;
       }
       if (pRemarksFilter === "WITH_REMARKS" && !d.remarks.trim()) return false;
@@ -181,13 +184,18 @@ export function LeadershipPipelineTabs({
     });
 
     list.sort((a, b) => {
-      if (pSort === "company_asc") {
-        return a.company_generated.localeCompare(b.company_generated);
-      }
-      if (pSort === "member_asc") {
+      if (pNameSort === "asc") {
         return resolveMemberLabel(a.admin_email, a.team_member_name).localeCompare(
           resolveMemberLabel(b.admin_email, b.team_member_name)
         );
+      }
+      if (pNameSort === "desc") {
+        return resolveMemberLabel(b.admin_email, b.team_member_name).localeCompare(
+          resolveMemberLabel(a.admin_email, a.team_member_name)
+        );
+      }
+      if (pSort === "company_asc") {
+        return a.company_generated.localeCompare(b.company_generated);
       }
       const da = a.drive_date ?? "";
       const db = b.drive_date ?? "";
@@ -197,7 +205,7 @@ export function LeadershipPipelineTabs({
     return list;
   }, [
     drives,
-    profileMap,
+    resolveMemberLabel,
     pSearch,
     pMember,
     pCategory,
@@ -209,6 +217,7 @@ export function LeadershipPipelineTabs({
     pDateTo,
     pDriveStatus,
     pRemarksFilter,
+    pNameSort,
     pSort,
     todayIso,
   ]);
@@ -225,6 +234,7 @@ export function LeadershipPipelineTabs({
     setPDateTo("");
     setPDriveStatus("ALL");
     setPRemarksFilter("ALL");
+    setPNameSort("none");
     setPSort("date_desc");
   }
 
@@ -246,8 +256,9 @@ export function LeadershipPipelineTabs({
   const [sDateFrom, setSDateFrom] = useState("");
   const [sDateTo, setSDateTo] = useState("");
   const [sSort, setSSort] = useState<
-    "total_desc" | "tech_desc" | "name_asc" | "date_desc"
+    "total_desc" | "tech_desc" | "date_desc"
   >("total_desc");
+  const [sNameSort, setSNameSort] = useState<"none" | "asc" | "desc">("none");
 
   const selMembers = useMemo(() => {
     const s = new Set<string>();
@@ -309,13 +320,18 @@ export function LeadershipPipelineTabs({
     });
 
     list.sort((a, b) => {
-      if (sSort === "tech_desc") {
-        return b.tech_core_selections - a.tech_core_selections;
-      }
-      if (sSort === "name_asc") {
+      if (sNameSort === "asc") {
         return resolveMemberLabel(a.admin_email, a.team_member_name).localeCompare(
           resolveMemberLabel(b.admin_email, b.team_member_name)
         );
+      }
+      if (sNameSort === "desc") {
+        return resolveMemberLabel(b.admin_email, b.team_member_name).localeCompare(
+          resolveMemberLabel(a.admin_email, a.team_member_name)
+        );
+      }
+      if (sSort === "tech_desc") {
+        return b.tech_core_selections - a.tech_core_selections;
       }
       if (sSort === "date_desc") {
         return (b.drive_date ?? "").localeCompare(a.drive_date ?? "");
@@ -325,7 +341,7 @@ export function LeadershipPipelineTabs({
     return list;
   }, [
     selections,
-    profileMap,
+    resolveMemberLabel,
     sSearch,
     sMember,
     sCompany,
@@ -335,6 +351,7 @@ export function LeadershipPipelineTabs({
     sMonth,
     sDateFrom,
     sDateTo,
+    sNameSort,
     sSort,
   ]);
 
@@ -379,8 +396,12 @@ export function LeadershipPipelineTabs({
       cur.dip += r.diploma_me_ehv_selections;
       map.set(name, cur);
     }
-    return Array.from(map.values()).sort((a, b) => b.total - a.total);
-  }, [filteredSelections, profileMap]);
+    return Array.from(map.values()).sort((a, b) => {
+      if (sNameSort === "asc") return a.name.localeCompare(b.name);
+      if (sNameSort === "desc") return b.name.localeCompare(a.name);
+      return b.total - a.total;
+    });
+  }, [filteredSelections, resolveMemberLabel, sNameSort]);
 
   const selectionGrandTotal = useMemo(() => {
     return filteredSelections.reduce(
@@ -408,6 +429,7 @@ export function LeadershipPipelineTabs({
     setSMonth("ALL");
     setSDateFrom("");
     setSDateTo("");
+    setSNameSort("none");
     setSSort("total_desc");
   }
 
@@ -422,8 +444,9 @@ export function LeadershipPipelineTabs({
     "ALL" | "MET" | "UNDER"
   >("ALL");
   const [tSort, setTSort] = useState<
-    "week_asc" | "name_asc" | "target_desc" | "achieved_desc" | "status_asc"
+    "week_asc" | "target_desc" | "achieved_desc" | "status_asc"
   >("week_asc");
+  const [tNameSort, setTNameSort] = useState<"none" | "asc" | "desc">("none");
 
   const targetMembers = useMemo(() => {
     const s = new Set<string>();
@@ -474,9 +497,14 @@ export function LeadershipPipelineTabs({
     });
 
     list.sort((a, b) => {
-      if (tSort === "name_asc") {
+      if (tNameSort === "asc") {
         return resolveMemberLabel(a.admin_email, a.team_member_name).localeCompare(
           resolveMemberLabel(b.admin_email, b.team_member_name)
+        );
+      }
+      if (tNameSort === "desc") {
+        return resolveMemberLabel(b.admin_email, b.team_member_name).localeCompare(
+          resolveMemberLabel(a.admin_email, a.team_member_name)
         );
       }
       if (tSort === "target_desc") {
@@ -493,12 +521,13 @@ export function LeadershipPipelineTabs({
     return list;
   }, [
     targets,
-    profileMap,
+    resolveMemberLabel,
     tSearch,
     tMember,
     tWeekFilter,
     tStatusFilter,
     tAchievementFilter,
+    tNameSort,
     tSort,
   ]);
 
@@ -508,6 +537,7 @@ export function LeadershipPipelineTabs({
     setTWeekFilter("ALL");
     setTStatusFilter("ALL");
     setTAchievementFilter("ALL");
+    setTNameSort("none");
     setTSort("week_asc");
   }
 
@@ -523,7 +553,7 @@ export function LeadershipPipelineTabs({
               <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono">
                 supabase/migration_pipeline_targets.sql
               </code>{" "}
-              in Supabase SQL Editor to enable the 3 admin tables.
+              in Supabase SQL Editor to enable the 3 Placement Officer tables.
             </p>
           </div>
         </div>
@@ -538,7 +568,7 @@ export function LeadershipPipelineTabs({
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
           >
             <UserCog className="h-3.5 w-3.5 text-blue-600" />
-            Map Admin Display Names ({adminProfiles.length})
+            Map Placement Officer Display Names ({adminProfiles.length})
           </button>
         </div>
 
@@ -565,7 +595,7 @@ export function LeadershipPipelineTabs({
         >
           <div>
             <label className="mb-1 block text-[11px] font-semibold text-slate-600">
-              Admin Email
+              Placement Officer Email
             </label>
             <input
               type="email"
@@ -650,7 +680,7 @@ export function LeadershipPipelineTabs({
                 onChange={(e) => setPMember(e.target.value)}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
               >
-                <option value="ALL">All Admins / Members</option>
+                <option value="ALL">All Placement Officers</option>
                 {driveMembers.map((m) => (
                   <option key={m} value={m}>
                     {m}
@@ -736,17 +766,15 @@ export function LeadershipPipelineTabs({
 
               <select
                 value={pDriveStatus}
-                onChange={(e) =>
-                  setPDriveStatus(
-                    e.target.value as "ALL" | "UPCOMING" | "COMPLETED" | "TBD"
-                  )
-                }
+                onChange={(e) => setPDriveStatus(e.target.value)}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
               >
                 <option value="ALL">All Drive Statuses</option>
-                <option value="UPCOMING">Upcoming Drives</option>
-                <option value="COMPLETED">Completed Drives</option>
-                <option value="TBD">Date TBD</option>
+                {PLACEMENT_DRIVE_STATUSES.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
               </select>
 
               <select
@@ -765,21 +793,17 @@ export function LeadershipPipelineTabs({
 
               <select
                 value={pSort}
-                onChange={(e) =>
+                onChange={(e) => {
+                  setPNameSort("none");
                   setPSort(
-                    e.target.value as
-                      | "date_desc"
-                      | "date_asc"
-                      | "company_asc"
-                      | "member_asc"
-                  )
-                }
+                    e.target.value as "date_desc" | "date_asc" | "company_asc"
+                  );
+                }}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium"
               >
                 <option value="date_desc">Sort: Drive Date (Newest)</option>
                 <option value="date_asc">Sort: Drive Date (Oldest)</option>
                 <option value="company_asc">Sort: Company (A–Z)</option>
-                <option value="member_asc">Sort: Team Member (A–Z)</option>
               </select>
             </div>
           </div>
@@ -790,7 +814,23 @@ export function LeadershipPipelineTabs({
               <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
                 <tr>
                   <th className="px-3 py-3">S.No.</th>
-                  <th className="px-3 py-3">Placement Team Member Name</th>
+                  <th className="px-3 py-3">
+                    <div className="flex items-center gap-1.5">
+                      <span>Placement Officer Name</span>
+                      <select
+                        aria-label="Sort by placement officer name"
+                        value={pNameSort}
+                        onChange={(e) =>
+                          setPNameSort(e.target.value as "none" | "asc" | "desc")
+                        }
+                        className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold normal-case text-slate-700"
+                      >
+                        <option value="none">Default</option>
+                        <option value="asc">A → Z</option>
+                        <option value="desc">Z → A</option>
+                      </select>
+                    </div>
+                  </th>
                   <th className="px-3 py-3">Company Generated</th>
                   <th className="px-3 py-3">Technical / Non-tech</th>
                   <th className="px-3 py-3">Job Title</th>
@@ -890,7 +930,7 @@ export function LeadershipPipelineTabs({
                         : "text-slate-600"
                     }`}
                   >
-                    Admin-wise Rollup
+                    Placement Officer Rollup
                   </button>
                 </div>
               </div>
@@ -922,7 +962,7 @@ export function LeadershipPipelineTabs({
                 onChange={(e) => setSMember(e.target.value)}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
               >
-                <option value="ALL">All Admins / Members</option>
+                <option value="ALL">All Placement Officers</option>
                 {selMembers.map((m) => (
                   <option key={m} value={m}>
                     {m}
@@ -1015,20 +1055,16 @@ export function LeadershipPipelineTabs({
 
               <select
                 value={sSort}
-                onChange={(e) =>
+                onChange={(e) => {
+                  setSNameSort("none");
                   setSSort(
-                    e.target.value as
-                      | "total_desc"
-                      | "tech_desc"
-                      | "name_asc"
-                      | "date_desc"
-                  )
-                }
+                    e.target.value as "total_desc" | "tech_desc" | "date_desc"
+                  );
+                }}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium"
               >
                 <option value="total_desc">Sort: Total Selections (High→Low)</option>
                 <option value="tech_desc">Sort: Tech/Core (High→Low)</option>
-                <option value="name_asc">Sort: Name (A–Z)</option>
                 <option value="date_desc">Sort: Drive Date (Newest)</option>
               </select>
             </div>
@@ -1039,7 +1075,25 @@ export function LeadershipPipelineTabs({
               <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
                 <tr>
                   <th className="px-3 py-3">S.No.</th>
-                  <th className="px-3 py-3">Name</th>
+                  <th className="px-3 py-3">
+                    <div className="flex items-center gap-1.5">
+                      <span>Name</span>
+                      <select
+                        aria-label="Sort by name"
+                        value={sNameSort}
+                        onChange={(e) =>
+                          setSNameSort(
+                            e.target.value as "none" | "asc" | "desc"
+                          )
+                        }
+                        className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold normal-case text-slate-700"
+                      >
+                        <option value="none">Default</option>
+                        <option value="asc">A → Z</option>
+                        <option value="desc">Z → A</option>
+                      </select>
+                    </div>
+                  </th>
                   {sViewMode === "detailed" ? (
                     <>
                       <th className="px-3 py-3">Company</th>
@@ -1121,7 +1175,7 @@ export function LeadershipPipelineTabs({
                       colSpan={5}
                       className="px-4 py-10 text-center text-sm text-slate-500"
                     >
-                      No admin selection rollups match your filters.
+                      No Placement Officer selection rollups match your filters.
                     </td>
                   </tr>
                 ) : (
@@ -1249,7 +1303,7 @@ export function LeadershipPipelineTabs({
                 onChange={(e) => setTMember(e.target.value)}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
               >
-                <option value="ALL">All Admins / Members</option>
+                <option value="ALL">All Placement Officers</option>
                 {targetMembers.map((m) => (
                   <option key={m} value={m}>
                     {m}
@@ -1298,20 +1352,19 @@ export function LeadershipPipelineTabs({
 
               <select
                 value={tSort}
-                onChange={(e) =>
+                onChange={(e) => {
+                  setTNameSort("none");
                   setTSort(
                     e.target.value as
                       | "week_asc"
-                      | "name_asc"
                       | "target_desc"
                       | "achieved_desc"
                       | "status_asc"
-                  )
-                }
+                  );
+                }}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium"
               >
                 <option value="week_asc">Sort: Week</option>
-                <option value="name_asc">Sort: Name (A–Z)</option>
                 <option value="target_desc">Sort: Target Count (High→Low)</option>
                 <option value="achieved_desc">Sort: Achieved (High→Low)</option>
                 <option value="status_asc">Sort: Status</option>
@@ -1324,7 +1377,25 @@ export function LeadershipPipelineTabs({
               <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-600">
                 <tr>
                   <th className="px-3 py-3">S.No.</th>
-                  <th className="px-3 py-3">Name</th>
+                  <th className="px-3 py-3">
+                    <div className="flex items-center gap-1.5">
+                      <span>Name</span>
+                      <select
+                        aria-label="Sort by name"
+                        value={tNameSort}
+                        onChange={(e) =>
+                          setTNameSort(
+                            e.target.value as "none" | "asc" | "desc"
+                          )
+                        }
+                        className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold normal-case text-slate-700"
+                      >
+                        <option value="none">Default</option>
+                        <option value="asc">A → Z</option>
+                        <option value="desc">Z → A</option>
+                      </select>
+                    </div>
+                  </th>
                   <th className="px-3 py-3">Week</th>
                   <th className="px-3 py-3">Target</th>
                   <th className="px-3 py-3 text-right">Achieved</th>
